@@ -2,7 +2,7 @@
 
 import { useRef, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { CheckSquare2 } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
@@ -95,21 +95,22 @@ export default function TodoComponent({
   // TodoWorkspaceClient updates via /api/tasks but dashboard data is server-rendered,
   // so we pull fresh items client-side when we return.
   useEffect(() => {
-    let aborted = false;
+    const controller = new AbortController();
 
     async function refreshTodos() {
       try {
         const res = await fetch('/api/tasks?limit=24', {
           credentials: 'include',
           cache: 'no-store',
+          signal: controller.signal,
         });
         if (!res.ok) return;
         const data = (await res.json()) as { items?: TaskItem[] };
-        if (!aborted && Array.isArray(data.items)) {
+        if (Array.isArray(data.items)) {
           setTasks(data.items);
         }
       } catch {
-        // ignore
+        // ignore (includes AbortError after cleanup)
       }
     }
 
@@ -122,14 +123,14 @@ export default function TodoComponent({
     }
 
     return () => {
-      aborted = true;
+      controller.abort();
       window.removeEventListener('focus', onFocus);
     };
   }, [pathname]);
 
   return (
     <div className="h-full min-h-0 w-full min-w-0 pt-0.5 pb-2.5">
-      <motion.div
+      <m.div
         className="app-cursor-drag flex h-full w-full items-stretch overflow-hidden border border-black/[0.045] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]"
         style={{
           borderRadius: 16,
@@ -232,7 +233,7 @@ export default function TodoComponent({
                   nowHour >= startHour + startMin / 60 &&
                   nowHour <= endHour + endMin / 60;
                 return (
-                  <motion.div
+                  <m.div
                     key={task.id}
                     className="absolute top-1/2 -translate-y-1/2 pointer-events-auto"
                     style={{
@@ -249,7 +250,7 @@ export default function TodoComponent({
                       ease: [0, 0, 0.58, 1],
                     }}
                   >
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={async () => {
@@ -336,8 +337,8 @@ export default function TodoComponent({
                             ? '• Done'
                             : '• Upcoming'}
                       </span>
-                    </motion.button>
-                  </motion.div>
+                    </m.button>
+                  </m.div>
                 );
               })}
             </div>
@@ -357,7 +358,7 @@ export default function TodoComponent({
             )}
           </div>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

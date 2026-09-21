@@ -12,9 +12,26 @@ const ERROR_MESSAGES: Record<string, string> = {
     'An account with this email already exists. Sign in with your original provider.',
 };
 
+/**
+ * Only allow same-app absolute paths as post-login redirect targets.
+ * Values like `//evil.com` (protocol-relative) or `/\evil.com` otherwise turn
+ * the `next` query param into an open redirect via the OAuth callbackURL.
+ */
+function sanitizeNextPath(raw: string | null): string {
+  const fallback = '/dashboard';
+  if (!raw) return fallback;
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return fallback;
+  }
+  if (raw.includes('\\') || /[\u0000-\u001f\u007f]/.test(raw)) {
+    return fallback;
+  }
+  return raw;
+}
+
 function LoginPageContent() {
   const searchParams = useSearchParams();
-  const next = searchParams.get('next') ?? '/dashboard';
+  const next = sanitizeNextPath(searchParams.get('next'));
   const errorKey = searchParams.get('error') ?? '';
   const [authError, setAuthError] = useState<string | null>(null);
   const [pendingProvider, setPendingProvider] = useState<

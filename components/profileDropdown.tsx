@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import {
   UserCircle,
   SlidersHorizontal,
@@ -76,7 +76,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
 
   return (
     <div ref={ref} className="relative z-50">
-      <motion.button
+      <m.button
         onClick={() => {
           const next = !isOpen;
           play(next ? 'modalOpen' : 'modalClose');
@@ -93,11 +93,11 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
           className="h-full w-full rounded-full"
           fallbackClassName="rounded-full bg-muted text-[10px] font-semibold text-foreground"
         />
-      </motion.button>
+      </m.button>
 
       <AnimatePresence>
         {isOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{
@@ -112,7 +112,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
               p-1"
           >
             {menuItems.map((item, i) => (
-              <motion.button
+              <m.button
                 key={item.label}
                 initial={{ opacity: 0, y: -3 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -133,9 +133,9 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
               >
                 <item.icon size={13} strokeWidth={1.5} className="opacity-45" />
                 {item.label}
-              </motion.button>
+              </m.button>
             ))}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

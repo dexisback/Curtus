@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowLeft,
   LogOut,
@@ -57,6 +57,10 @@ function VideoSurface({
     />
   );
 }
+
+// Note: the <video> above renders live WebRTC MediaStreams (self/peer video).
+// Captions cannot exist for live peer media, so media-has-caption is a
+// documented false positive here.
 
 export type Member = {
   id: string;
@@ -245,8 +249,9 @@ export default function RoomClient({
     }
   }
 
-  const board = useMemo<RoomTimerBoard>(
-    () => ({
+  const board = useMemo<RoomTimerBoard>(() => {
+    const studyingSet = new Set(studyingUserIds);
+    return {
       id: roomId,
       roomName: name,
       roomCode: code,
@@ -260,26 +265,25 @@ export default function RoomClient({
           .slice(0, 2)
           .join('')
           .toUpperCase(),
-        active: studyingUserIds.includes(m.id),
+        active: studyingSet.has(m.id),
         startedAtIso:
-          studyingUserIds.includes(m.id) && sessionStartedAt[m.id]
+          studyingSet.has(m.id) && sessionStartedAt[m.id]
             ? sessionStartedAt[m.id]!
             : new Date(0).toISOString(),
         todayMinutes: todayMinutes[m.id] ?? 0,
         todaySeconds: todaySeconds[m.id] ?? 0,
       })),
-    }),
-    [
-      roomId,
-      name,
-      code,
-      members,
-      studyingUserIds,
-      sessionStartedAt,
-      todayMinutes,
-      todaySeconds,
-    ],
-  );
+    };
+  }, [
+    roomId,
+    name,
+    code,
+    members,
+    studyingUserIds,
+    sessionStartedAt,
+    todayMinutes,
+    todaySeconds,
+  ]);
 
   const displayBoard = useMemo(
     () =>
@@ -315,7 +319,7 @@ export default function RoomClient({
         </div>
         <div className="flex shrink-0 justify-end">
           {isHost ? (
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => {
@@ -326,9 +330,9 @@ export default function RoomClient({
               aria-label="Room settings"
             >
               <Settings size={16} strokeWidth={1.65} />
-            </motion.button>
+            </m.button>
           ) : (
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => void leaveMembership()}
@@ -337,7 +341,7 @@ export default function RoomClient({
             >
               <LogOut size={14} strokeWidth={1.75} />
               Leave
-            </motion.button>
+            </m.button>
           )}
         </div>
       </div>
@@ -358,7 +362,7 @@ export default function RoomClient({
           <div className="flex min-h-0 flex-col rounded-xl bg-background p-2 md:h-full">
             <AnimatePresence mode="wait" initial={false}>
               {focusedMember ? (
-                <motion.div
+                <m.div
                   key="focused-video"
                   initial={{ opacity: 0, scale: 0.96, y: 8 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -414,7 +418,7 @@ export default function RoomClient({
                         <Mic size={16} strokeWidth={1.75} />
                       </button>
                       {focusedMember.id === currentUserId && (
-                        <motion.button
+                        <m.button
                           type="button"
                           whileTap={{ scale: 0.94 }}
                           disabled={videoStarting}
@@ -434,13 +438,13 @@ export default function RoomClient({
                           ) : (
                             <VideoOff size={16} strokeWidth={1.85} />
                           )}
-                        </motion.button>
+                        </m.button>
                       )}
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
               ) : (
-                <motion.div
+                <m.div
                   key="leaderboard-grid"
                   initial={{ opacity: 0, scale: 0.98, y: 6 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -459,7 +463,7 @@ export default function RoomClient({
                     selfCameraError={videoError}
                     onToggleSelfCamera={toggleSelfCamera}
                   />
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

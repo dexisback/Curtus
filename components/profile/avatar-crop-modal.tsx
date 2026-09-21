@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
 import { X } from 'lucide-react';
 import { renderCroppedAvatarDataUrl } from '@/lib/avatar-crop';
@@ -32,12 +32,20 @@ export default function AvatarCropModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Reset-on-close is intentional: the dialog stays mounted during its exit
+  // animation and can also be closed by the parent, so state must clear when
+  // `open` flips false.
   useEffect(() => {
     if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- react-doctor-disable-next-line: intentional reset-on-close (external close paths + exit animation)
       setCrop({ x: 0, y: 0 });
+      // react-doctor-disable-next-line -- intentional reset-on-close (external close paths + exit animation)
       setZoom(1);
+      // react-doctor-disable-next-line -- intentional reset-on-close (external close paths + exit animation)
       setCroppedAreaPixels(null);
+      // react-doctor-disable-next-line -- intentional reset-on-close (external close paths + exit animation)
       setBusy(false);
+      // react-doctor-disable-next-line -- intentional reset-on-close (external close paths + exit animation)
       setError(null);
     }
   }, [open]);
@@ -69,7 +77,7 @@ export default function AvatarCropModal({
   return createPortal(
     <AnimatePresence>
       {open && imageSrc && (
-        <motion.div
+        <m.div
           key="avatar-crop"
           className="fixed inset-0 z-[130] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
@@ -80,14 +88,14 @@ export default function AvatarCropModal({
             if (e.target === e.currentTarget && !busy) onClose();
           }}
         >
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-background/50 backdrop-blur-sm"
             aria-hidden
           />
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="avatar-crop-title"
@@ -176,8 +184,8 @@ export default function AvatarCropModal({
                 {busy ? 'Saving…' : 'Use photo'}
               </button>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

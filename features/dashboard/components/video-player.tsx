@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import { Play, Pause } from 'lucide-react';
+import { Screw } from './panel-primitives';
 import {
   PANEL_SHADOW,
   OUTER_RADIUS,
@@ -10,8 +11,7 @@ import {
   INNER_RADIUS,
   SCREW_SIZE,
   SCREW_INSET,
-  Screw,
-} from './panel-primitives';
+} from './panel-tokens';
 import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
@@ -45,12 +45,22 @@ export default function VideoPlayer() {
     );
   };
 
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleSeek = (
+    e: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>,
+  ) => {
     if (!videoRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
+    const clientX = 'clientX' in e ? e.clientX : rect.left + rect.width / 2;
+    const pct = (clientX - rect.left) / rect.width;
     videoRef.current.currentTime = pct * videoRef.current.duration;
     setProgress(pct * 100);
+  };
+
+  const handleSeekKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleSeek(e);
+    }
   };
 
   const scheduleHide = useCallback(() => {
@@ -76,7 +86,7 @@ export default function VideoPlayer() {
 
   return (
     <div className="flex h-full w-full min-h-0 min-w-0 max-w-[100vw] items-start justify-center pl-0 pr-0 pt-1.5 pb-3 sm:pl-2 sm:pr-1 sm:pt-2 sm:pb-4 lg:justify-end lg:pr-0.5">
-      <motion.div
+      <m.div
         className={
           (allowPanelDrag ? 'app-cursor-drag ' : '') +
           'relative flex h-[100%] w-full min-h-0 min-w-0 max-h-full shrink-0 flex-col border border-black/[0.035] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.035] sm:max-w-[min(100%,90vw)] lg:w-[min(100%,90%)]'
@@ -141,7 +151,7 @@ export default function VideoPlayer() {
 
           <AnimatePresence>
             {showControls && (
-              <motion.div
+              <m.div
                 initial={{ y: 6, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{
@@ -155,13 +165,14 @@ export default function VideoPlayer() {
               >
                 <button
                   onClick={togglePlay}
+                  aria-label={isPlaying ? 'Pause video' : 'Play video'}
                   className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full
                     cursor-pointer hover:bg-white/10 active:scale-95
-                    transition-all duration-150"
+                    transition-[background-color,transform] duration-150"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     {isPlaying ? (
-                      <motion.div
+                      <m.div
                         key="pause"
                         initial={{ opacity: 0, scale: 0.85 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -169,9 +180,9 @@ export default function VideoPlayer() {
                         transition={{ duration: 0.12, ease: 'easeOut' }}
                       >
                         <Pause size={13} className="text-white" />
-                      </motion.div>
+                      </m.div>
                     ) : (
-                      <motion.div
+                      <m.div
                         key="play"
                         initial={{ opacity: 0, scale: 0.85 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -179,14 +190,18 @@ export default function VideoPlayer() {
                         transition={{ duration: 0.12, ease: 'easeOut' }}
                       >
                         <Play size={13} className="text-white" />
-                      </motion.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
                 </button>
 
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Seek video"
                   className="flex-1 py-1.5 -my-1.5 cursor-pointer group"
                   onClick={handleSeek}
+                  onKeyDown={handleSeekKeyDown}
                 >
                   <div className="h-[3px] bg-white/20 rounded-full relative">
                     <div
@@ -201,11 +216,11 @@ export default function VideoPlayer() {
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState } from 'react';
+import Link from 'next/link';
 
 type Session = {
   id: string;
@@ -18,13 +18,17 @@ function formatMin(min: number): string {
   return `${m}m`;
 }
 
+// Explicit locale keeps SSR and client output identical (no hydration mismatch)
+// and avoids rebuilding the formatter on every call.
+const sessionDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return sessionDateFormatter.format(new Date(iso));
 }
 
 type Props = {
@@ -32,9 +36,14 @@ type Props = {
   initialNextCursor: string | null;
 };
 
-export default function SessionsLoadMore({ initialItems, initialNextCursor }: Props) {
+export default function SessionsLoadMore({
+  initialItems,
+  initialNextCursor,
+}: Props) {
   const [items, setItems] = useState<Session[]>(initialItems);
-  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [nextCursor, setNextCursor] = useState<string | null>(
+    initialNextCursor,
+  );
   const [loading, setLoading] = useState(false);
 
   async function loadMore() {
@@ -44,7 +53,10 @@ export default function SessionsLoadMore({ initialItems, initialNextCursor }: Pr
     try {
       const res = await fetch(`/api/sessions?cursor=${nextCursor}&limit=20`);
       if (!res.ok) return;
-      const data = await res.json() as { items: Session[]; nextCursor: string | null };
+      const data = (await res.json()) as {
+        items: Session[];
+        nextCursor: string | null;
+      };
       setItems((prev) => [...prev, ...data.items]);
       setNextCursor(data.nextCursor);
     } finally {
@@ -53,16 +65,23 @@ export default function SessionsLoadMore({ initialItems, initialNextCursor }: Pr
   }
 
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No sessions logged yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">No sessions logged yet.</p>
+    );
   }
 
   return (
     <div>
       <ul className="space-y-1">
         {items.map((s) => (
-          <li key={s.id} className="flex items-center justify-between text-sm py-1.5 border-b last:border-0">
+          <li
+            key={s.id}
+            className="flex items-center justify-between text-sm py-1.5 border-b last:border-0"
+          >
             <div className="flex items-center gap-2">
-              <span className="font-medium tabular-nums">{formatMin(s.durationMin)}</span>
+              <span className="font-medium tabular-nums">
+                {formatMin(s.durationMin)}
+              </span>
               {s.roomCode ? (
                 <Link
                   href={`/room/${s.roomCode}`}
@@ -74,7 +93,9 @@ export default function SessionsLoadMore({ initialItems, initialNextCursor }: Pr
                 <span className="text-muted-foreground text-xs">solo</span>
               )}
             </div>
-            <span className="text-muted-foreground text-xs">{formatDate(s.completedAt)}</span>
+            <span className="text-muted-foreground text-xs">
+              {formatDate(s.completedAt)}
+            </span>
           </li>
         ))}
       </ul>
@@ -86,7 +107,7 @@ export default function SessionsLoadMore({ initialItems, initialNextCursor }: Pr
           disabled={loading}
           className="mt-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
-          {loading ? "Loading…" : "Load more"}
+          {loading ? 'Loading…' : 'Load more'}
         </button>
       )}
     </div>

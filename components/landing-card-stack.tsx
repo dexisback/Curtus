@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 type LandingCard = {
@@ -158,105 +158,102 @@ export default function LandingCardStack({
         style={{ left: STAGE_LEFT, right: STAGE_RIGHT }}
       >
         {CARDS.map((card, index) => (
-          <motion.div key={card.title}>
-            <motion.button
-              ref={(el) => {
-                cardRefs.current[index] = el;
-              }}
-              type="button"
-              onPointerEnter={() => {
-                if (activeIndex !== null) return;
-                if (pendingDeactivateRef.current !== null) {
-                  window.clearTimeout(pendingDeactivateRef.current);
-                  pendingDeactivateRef.current = null;
-                }
-                setActiveIndex(index);
-                justActivatedUntilRef.current = Date.now() + 260;
-              }}
-              onFocus={() => {
-                if (activeIndex !== null) return;
-                setActiveIndex(index);
-                justActivatedUntilRef.current = Date.now() + 260;
-              }}
-              onClick={() => {
-                setActiveIndex(index);
-                justActivatedUntilRef.current = Date.now() + 260;
-              }}
-              initial={{
-                y: 400,
-                x: 0,
-                scale: 0,
-                filter: 'blur(10px)',
-              }}
-              animate={{
-                y: isCurrentActive(index)
-                  ? ACTIVE_CARD_Y
-                  : isAnyCardActive()
-                    ? 460
-                    : card.config.y,
-                x: isCurrentActive(index)
-                  ? isMobile
-                    ? mobileActiveX
-                    : 138
-                  : isAnyCardActive()
-                    ? card.config.x * 0.52 + 104
-                    : card.config.x,
-                rotate: isCurrentActive(index)
-                  ? 0
-                  : isAnyCardActive()
-                    ? card.config.rotate * 0.4
-                    : card.config.rotate,
-                scale: isCurrentActive(index) ? 1 : isAnyCardActive() ? 0.7 : 1,
-                width: isCurrentActive(index) ? ACTIVE_CARD_WIDTH : CARD_WIDTH,
-                height: isCurrentActive(index)
-                  ? ACTIVE_CARD_HEIGHT
-                  : CARD_HEIGHT,
-                filter: 'blur(0px)',
-              }}
-              whileHover={{
-                scale: isCurrentActive(index)
-                  ? 1
-                  : isAnyCardActive()
-                    ? 0.7
-                    : 1.05,
-              }}
-              transition={{
+          <m.button
+            key={card.title}
+            ref={(el) => {
+              cardRefs.current[index] = el;
+            }}
+            type="button"
+            layout
+            onPointerEnter={() => {
+              if (activeIndex !== null) return;
+              if (pendingDeactivateRef.current !== null) {
+                window.clearTimeout(pendingDeactivateRef.current);
+                pendingDeactivateRef.current = null;
+              }
+              setActiveIndex(index);
+              justActivatedUntilRef.current = Date.now() + 260;
+            }}
+            onFocus={() => {
+              if (activeIndex !== null) return;
+              setActiveIndex(index);
+              justActivatedUntilRef.current = Date.now() + 260;
+            }}
+            onClick={() => {
+              setActiveIndex(index);
+              justActivatedUntilRef.current = Date.now() + 260;
+            }}
+            initial={{
+              y: 400,
+              x: 0,
+              scale: 0,
+              filter: 'blur(10px)',
+            }}
+            animate={{
+              y: isCurrentActive(index)
+                ? ACTIVE_CARD_Y
+                : isAnyCardActive()
+                  ? 460
+                  : card.config.y,
+              x: isCurrentActive(index)
+                ? isMobile
+                  ? mobileActiveX
+                  : 138
+                : isAnyCardActive()
+                  ? card.config.x * 0.52 + 104
+                  : card.config.x,
+              rotate: isCurrentActive(index)
+                ? 0
+                : isAnyCardActive()
+                  ? card.config.rotate * 0.4
+                  : card.config.rotate,
+              scale: isCurrentActive(index) ? 1 : isAnyCardActive() ? 0.7 : 1,
+              filter: 'blur(0px)',
+            }}
+            whileHover={{
+              scale: isCurrentActive(index)
+                ? 1
+                : isAnyCardActive()
+                  ? 0.7
+                  : 1.05,
+            }}
+            transition={{
+              type: 'spring',
+              stiffness: 68,
+              damping: 19,
+              mass: 1.2,
+              y: {
                 type: 'spring',
-                stiffness: 68,
-                damping: 19,
-                mass: 1.2,
-                y: {
-                  type: 'spring',
-                  stiffness: 48,
-                  damping: 24,
-                  mass: 1.6,
-                },
-              }}
-              style={{
-                zIndex: isCurrentActive(index) ? 20 : card.config.zIndex,
-              }}
-              className={`absolute inset-0 flex cursor-pointer flex-col items-start justify-between overflow-hidden rounded-2xl border border-black/10 p-4 shadow-[0_8px_24px_rgba(22,25,37,0.13)] will-change-transform ${card.className}`}
-            >
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-white/5 to-transparent" />
-              <div className="h-16 w-full rounded-xl bg-black/10" />
-              {card.skeleton}
-              <div>
-                <motion.h2 className="max-w-32 text-left text-[1.55rem] font-bold leading-[1.02] sm:max-w-36 sm:text-[1.7rem]">
-                  {card.title}
-                </motion.h2>
-                {isCurrentActive(index) && (
-                  <motion.p
-                    initial={{ opacity: 0, x: 20, y: 20, height: 0 }}
-                    animate={{ opacity: 1, x: 0, y: 0, height: 100 }}
-                    exit={{ opacity: 0, x: 20, y: 20, height: 0 }}
-                    className="mt-2 text-left text-[14px] text-black/80"
-                  >
-                    {card.description}
-                  </motion.p>
-                )}
-              </div>
-            </motion.button>
-          </motion.div>
+                stiffness: 48,
+                damping: 24,
+                mass: 1.6,
+              },
+            }}
+            style={{
+              zIndex: isCurrentActive(index) ? 20 : card.config.zIndex,
+              width: isCurrentActive(index) ? ACTIVE_CARD_WIDTH : CARD_WIDTH,
+              height: isCurrentActive(index) ? ACTIVE_CARD_HEIGHT : CARD_HEIGHT,
+            }}
+            className={`absolute inset-0 flex cursor-pointer flex-col items-start justify-between overflow-hidden rounded-2xl border border-black/10 p-4 shadow-[0_8px_24px_rgba(22,25,37,0.13)] will-change-transform ${card.className}`}
+          >
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-white/5 to-transparent" />
+            <div className="h-16 w-full rounded-xl bg-black/10" />
+            {card.skeleton}
+            <div>
+              <m.h2 className="max-w-32 text-left text-[1.55rem] font-bold leading-[1.02] sm:max-w-36 sm:text-[1.7rem]">
+                {card.title}
+              </m.h2>
+              {isCurrentActive(index) && (
+                <m.p
+                  initial={{ opacity: 0, x: 20, y: 20 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  className="mt-2 text-left text-[14px] text-black/80"
+                >
+                  {card.description}
+                </m.p>
+              )}
+            </div>
+          </m.button>
         ))}
       </div>
     </div>

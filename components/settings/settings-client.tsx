@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import ThemeToggle from '@/components/theme-toggle';
 import { Bell, Pencil, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -68,16 +68,19 @@ function Toggle({
   checked,
   onChange,
   disabled = false,
+  label,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className="relative h-6 w-11 rounded-full transition-colors duration-200 disabled:opacity-60"
@@ -85,9 +88,9 @@ function Toggle({
         background: checked ? 'var(--color-cta)' : 'oklch(0.82 0.005 75)',
       }}
     >
-      <motion.span
-        className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm"
-        animate={{ left: checked ? 'calc(100% - 1.375rem)' : '0.125rem' }}
+      <m.span
+        className="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm"
+        animate={{ x: checked ? '1.25rem' : '0rem' }}
         transition={{ type: 'spring', stiffness: 420, damping: 28 }}
       />
     </button>
@@ -199,6 +202,8 @@ export default function SettingsClient({
       return;
     }
     revokeCropBlob();
+    // Revoked via cropBlobUrlRef (see revokeCropBlob/unmount cleanup below).
+    // react-doctor-disable-next-line -- URL is tracked and revoked in revokeCropBlob + unmount cleanup
     const url = URL.createObjectURL(file);
     cropBlobUrlRef.current = url;
     setCropImageSrc(url);
@@ -286,7 +291,7 @@ export default function SettingsClient({
                 </p>
               </div>
             </div>
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => setEditingAccount((v) => !v)}
@@ -296,13 +301,13 @@ export default function SettingsClient({
               }
             >
               <Pencil size={14} />
-            </motion.button>
+            </m.button>
           </div>
 
           <div className="mt-0.5 min-h-[12.5rem]">
             <AnimatePresence initial={false} mode="wait">
               {editingAccount ? (
-                <motion.div
+                <m.div
                   key="account-edit"
                   initial={{
                     opacity: 0,
@@ -313,7 +318,6 @@ export default function SettingsClient({
                   animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
                   exit={{ opacity: 0, y: 4, scale: 0.992, filter: 'blur(2px)' }}
                   transition={{ type: 'spring', duration: 0.28, bounce: 0 }}
-                  className="will-change-[transform,opacity,filter]"
                 >
                   <div className="divide-y divide-border/40">
                     <SettingRow
@@ -376,7 +380,7 @@ export default function SettingsClient({
                     </p>
                   )}
                   <div className="mt-3 flex justify-end">
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       disabled={saveBusy || !name.trim() || !email.trim()}
@@ -384,11 +388,11 @@ export default function SettingsClient({
                       className="app-cta-surface rounded-[6px] px-3 py-1.5 text-[11px] font-medium text-cta-foreground disabled:opacity-60"
                     >
                       {saveBusy ? 'Saving...' : 'Save account'}
-                    </motion.button>
+                    </m.button>
                   </div>
-                </motion.div>
+                </m.div>
               ) : (
-                <motion.div
+                <m.div
                   key="account-read"
                   initial={{
                     opacity: 0,
@@ -399,7 +403,7 @@ export default function SettingsClient({
                   animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
                   exit={{ opacity: 0, y: 4, scale: 0.992, filter: 'blur(2px)' }}
                   transition={{ type: 'spring', duration: 0.28, bounce: 0 }}
-                  className="divide-y divide-border/40 will-change-[transform,opacity,filter]"
+                  className="divide-y divide-border/40"
                 >
                   <SettingRow
                     label="Display name"
@@ -428,7 +432,7 @@ export default function SettingsClient({
                       </span>
                     }
                   />
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>
@@ -457,6 +461,7 @@ export default function SettingsClient({
               control={
                 <Toggle
                   checked={compactSidebar}
+                  label="Compact sidebar"
                   onChange={(next) => {
                     setCompactSidebar(next);
                     persistFlag('swm:compact-sidebar', 'compactSidebar', next);
@@ -476,7 +481,12 @@ export default function SettingsClient({
                   onMouseEnter={() => setShowMotionMessage(true)}
                   onMouseLeave={() => setShowMotionMessage(false)}
                 >
-                  <Toggle checked={false} onChange={() => {}} disabled />
+                  <Toggle
+                    checked={false}
+                    onChange={() => {}}
+                    disabled
+                    label="Reduced motion"
+                  />
                   {showMotionMessage && (
                     <span className="absolute -top-7 right-0 rounded-md border border-border/70 bg-background px-2 py-1 text-[10px] text-foreground shadow-sm">
                       no. the developer likes motion
@@ -504,6 +514,7 @@ export default function SettingsClient({
               control={
                 <Toggle
                   checked={sessionReminders}
+                  label="Session reminders"
                   onChange={(next) => {
                     setSessionReminders(next);
                     persistFlag(
@@ -521,6 +532,7 @@ export default function SettingsClient({
               control={
                 <Toggle
                   checked={friendActivity}
+                  label="Friend activity"
                   onChange={(next) => {
                     setFriendActivity(next);
                     persistFlag('swm:friend-activity', 'friendActivity', next);
@@ -534,6 +546,7 @@ export default function SettingsClient({
               control={
                 <Toggle
                   checked={roomInvites}
+                  label="Room invites"
                   onChange={(next) => {
                     setRoomInvites(next);
                     persistFlag('swm:room-invites', 'roomInvites', next);
@@ -547,6 +560,7 @@ export default function SettingsClient({
               control={
                 <Toggle
                   checked={leaderboardUpdates}
+                  label="Leaderboard updates"
                   onChange={(next) => {
                     setLeaderboardUpdates(next);
                     persistFlag(

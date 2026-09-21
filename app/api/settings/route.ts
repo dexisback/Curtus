@@ -32,8 +32,10 @@ export const GET = withApi(async () => {
 
 export const PATCH = withApi(async (request: Request) => {
   const session = await requireApiSession();
-  const headers = await enforce(limiters.settingsWrite, session.user.id);
-  const parsed = await parseRequestJson(request, patchSchema);
+  const [headers, parsed] = await Promise.all([
+    enforce(limiters.settingsWrite, session.user.id),
+    parseRequestJson(request, patchSchema),
+  ]);
   if (!parsed.success) return parsed.response;
 
   const data = parsed.data;

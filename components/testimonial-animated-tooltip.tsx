@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 
 type TestimonialPerson = {
   id: number;
@@ -70,7 +70,7 @@ export default function TestimonialAnimatedTooltip() {
       >
         <AnimatePresence initial={false}>
           {hoveredIndex !== null ? (
-            <motion.div
+            <m.div
               key={people[hoveredIndex]?.id ?? 'tooltip'}
               initial={{ opacity: 0, y: 6, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -92,7 +92,7 @@ export default function TestimonialAnimatedTooltip() {
                   {people[hoveredIndex]?.designation}
                 </p>
               </div>
-            </motion.div>
+            </m.div>
           ) : null}
         </AnimatePresence>
 
@@ -105,7 +105,7 @@ export default function TestimonialAnimatedTooltip() {
         >
           <div className="flex flex-row items-center">
             {people.map((person, index) => (
-              <motion.button
+              <m.button
                 ref={(el) => {
                   avatarRefs.current[index] = el;
                 }}
@@ -129,7 +129,7 @@ export default function TestimonialAnimatedTooltip() {
                   className="block h-full w-full rounded-full bg-cover bg-center bg-no-repeat opacity-[0.94]"
                   style={{ backgroundImage: `url("${person.image}")` }}
                 />
-              </motion.button>
+              </m.button>
             ))}
           </div>
         </div>

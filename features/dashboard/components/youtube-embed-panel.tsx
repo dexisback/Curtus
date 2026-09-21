@@ -1,7 +1,8 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Maximize2, Plus, X } from 'lucide-react';
+import { Screw } from './panel-primitives';
 import {
   PANEL_SHADOW,
   OUTER_RADIUS,
@@ -9,8 +10,7 @@ import {
   INNER_RADIUS,
   SCREW_SIZE,
   SCREW_INSET,
-  Screw,
-} from './panel-primitives';
+} from './panel-tokens';
 import { SPRING_HOVER } from '@/lib/ui-motion';
 
 const EMPTY_TOOLTIP = 'start watching a youtube video';
@@ -51,7 +51,7 @@ export default function YouTubeEmbedPanel({
           : 'flex h-full w-full min-h-0 min-w-0 max-w-[100vw] items-stretch justify-center pl-0 pr-0 pt-1.5 pb-3 sm:pl-2 sm:pr-1 sm:pt-2 sm:pb-4 lg:justify-end lg:pr-0.5'
       }
     >
-      <motion.div
+      <m.div
         className={
           'relative flex w-full flex-col border border-black/[0.035] bg-[color:var(--panel-texture-bg)] ring-1 ring-inset ring-black/[0.035] ' +
           (isLibraryLayout
@@ -96,7 +96,7 @@ export default function YouTubeEmbedPanel({
           style={{ borderRadius: `${INNER_RADIUS}px` }}
         >
           {embedUrl && onClearLecture && !focusMode && (
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onClearLecture}
@@ -104,10 +104,10 @@ export default function YouTubeEmbedPanel({
               aria-label="Clear lecture"
             >
               <X size={15} strokeWidth={1.9} />
-            </motion.button>
+            </m.button>
           )}
           {embedUrl && onEnterFocus && !focusMode && (
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onEnterFocus}
@@ -116,7 +116,7 @@ export default function YouTubeEmbedPanel({
               title="Focus mode — full screen lecture"
             >
               <Maximize2 size={15} strokeWidth={1.9} />
-            </motion.button>
+            </m.button>
           )}
           {embedUrl ? (
             <iframe
@@ -156,7 +156,7 @@ export default function YouTubeEmbedPanel({
             </div>
           )}
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

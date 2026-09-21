@@ -122,8 +122,13 @@ export function useRoomVideo({
     pendingCandidatesRef.current.clear();
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
+    // Imperative media-lifecycle teardown triggered by the server removing us
+    // from videoEnabledUserIds — external-system sync, not derived state.
+    // react-doctor-disable-next-line -- WebRTC teardown is an external-system side effect
     setLocalStream(null);
+    // react-doctor-disable-next-line -- WebRTC teardown is an external-system side effect
     setRemoteStreams({});
+    // react-doctor-disable-next-line -- WebRTC teardown is an external-system side effect
     setStarting(false);
   }, [roomId]);
 
@@ -190,16 +195,19 @@ export function useRoomVideo({
 
       if (!joined.ok) throw new Error('Could not join room video.');
 
-      for (const peerId of joined.peers ?? []) {
-        const peer = createPeer(peerId);
-        const offer = await peer.createOffer();
-        await peer.setLocalDescription(offer);
-        socket.emit('media:offer', {
-          roomId,
-          toUserId: peerId,
-          description: offer,
-        });
-      }
+      // Independent per-peer negotiation — create/set offers in parallel.
+      await Promise.all(
+        (joined.peers ?? []).map(async (peerId) => {
+          const peer = createPeer(peerId);
+          const offer = await peer.createOffer();
+          await peer.setLocalDescription(offer);
+          socket.emit('media:offer', {
+            roomId,
+            toUserId: peerId,
+            description: offer,
+          });
+        }),
+      );
     } catch (err) {
       stream?.getTracks().forEach((track) => track.stop());
       setError(err instanceof Error ? err.message : 'Could not start video.');

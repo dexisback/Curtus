@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import {
   ChevronDown,
   ChevronUp,
@@ -91,7 +91,7 @@ export default function WhiteNoiseSidebarSection() {
             {label}
           </p>
         </div>
-        <motion.button
+        <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
           onClick={() => {
@@ -107,8 +107,8 @@ export default function WhiteNoiseSidebarSection() {
           ) : (
             <Play size={14} className="translate-x-[0.5px]" />
           )}
-        </motion.button>
-        <motion.button
+        </m.button>
+        <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
           onClick={() => persistExpanded(!expanded)}
@@ -121,69 +121,77 @@ export default function WhiteNoiseSidebarSection() {
           ) : (
             <ChevronUp size={16} strokeWidth={1.75} />
           )}
-        </motion.button>
+        </m.button>
       </div>
 
       <AnimatePresence initial={false}>
         {expanded ? (
-          <motion.div
+          <m.div
             key="expanded"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: DURATION.medium, ease: EASE_OUT_SMOOTH }}
             className="overflow-hidden"
           >
-            <div className="pt-2">
-              {!ready && (
-                <p className="mb-2 text-[10px] text-muted-foreground">
-                  Tap play to initialize audio.
-                </p>
-              )}
+            <m.div
+              className="overflow-hidden"
+              initial={{ scaleY: 0.96, transformOrigin: 'top' }}
+              animate={{ scaleY: 1 }}
+              exit={{ scaleY: 0.96 }}
+              transition={{ duration: DURATION.medium, ease: EASE_OUT_SMOOTH }}
+            >
+              <div className="pt-2">
+                {!ready && (
+                  <p className="mb-2 text-[10px] text-muted-foreground">
+                    Tap play to initialize audio.
+                  </p>
+                )}
 
-              <div className="grid grid-cols-1 gap-1.5">
-                {TONES.map((tone) => {
-                  const active = tone.id === currentTone;
-                  return (
-                    <motion.button
-                      key={tone.id}
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => {
-                        play('tap');
-                        void initAudio();
-                        void setTone(tone.id);
-                      }}
-                      className={toneChipClass(active)}
-                      aria-pressed={active}
-                    >
-                      {tone.label}
-                    </motion.button>
-                  );
-                })}
+                <div className="grid grid-cols-1 gap-1.5">
+                  {TONES.map((tone) => {
+                    const active = tone.id === currentTone;
+                    return (
+                      <m.button
+                        key={tone.id}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => {
+                          play('tap');
+                          void initAudio();
+                          void setTone(tone.id);
+                        }}
+                        className={toneChipClass(active)}
+                        aria-pressed={active}
+                      >
+                        {tone.label}
+                      </m.button>
+                    );
+                  })}
+                </div>
+
+                <label className="mt-2.5 block">
+                  <span className="mb-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <Volume2 size={11} />
+                    Volume
+                  </span>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1}
+                    step={0.01}
+                    value={volume}
+                    onChange={(e) => setVolume(Number(e.target.value))}
+                    className="h-2 w-full cursor-pointer accent-[var(--color-cta)]"
+                    aria-label="Ambience volume"
+                  />
+                </label>
+                {error ? (
+                  <p className="mt-2 text-[10px] text-destructive">{error}</p>
+                ) : null}
               </div>
-
-              <label className="mt-2.5 block">
-                <span className="mb-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <Volume2 size={11} />
-                  Volume
-                </span>
-                <input
-                  type="range"
-                  min={0.05}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                  className="h-2 w-full cursor-pointer accent-[var(--color-cta)]"
-                  aria-label="Ambience volume"
-                />
-              </label>
-              {error ? (
-                <p className="mt-2 text-[10px] text-destructive">{error}</p>
-              ) : null}
-            </div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
     </div>

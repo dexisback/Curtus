@@ -7,11 +7,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import {
   CheckSquare,
   LibraryBig,
@@ -33,6 +34,9 @@ import { DURATION, EASE_IN, EASE_OUT, SPRING_SNAP } from '@/lib/ui-motion';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
+
+// Shared noop subscription for hydration-detection via useSyncExternalStore.
+const subscribeMounted = () => () => {};
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -70,7 +74,12 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
   const router = useRouter();
   const { play } = useSound();
   const [open, setOpen] = useState(true);
-  const [mounted, setMounted] = useState(false);
+  // Hydration-safe "mounted" signal: false during SSR/hydration, true after.
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    () => true,
+    () => false,
+  );
   const [name, setName] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -83,9 +92,10 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
     setOpen(false);
   }, [play]);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const requestCloseRef = useRef(requestClose);
+  useLayoutEffect(() => {
+    requestCloseRef.current = requestClose;
+  }, [requestClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,11 +109,11 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape') requestCloseRef.current();
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, requestClose]);
+  }, [open]);
 
   useEffect(() => {
     if (open && mounted) {
@@ -144,7 +154,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
   return createPortal(
     <AnimatePresence initial={false} onExitComplete={onExited}>
       {open && (
-        <motion.div
+        <m.div
           key="create-room-overlay"
           className="fixed inset-0 z-[210] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
@@ -165,7 +175,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
             }}
           />
 
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -192,7 +202,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                 >
                   Create a room
                 </h2>
-                <motion.button
+                <m.button
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   aria-label="Close"
@@ -201,7 +211,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                     hover:bg-muted/60 hover:text-foreground transition-colors duration-150"
                 >
                   <X size={14} strokeWidth={1.75} />
-                </motion.button>
+                </m.button>
               </div>
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -235,6 +245,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                     type="button"
                     role="switch"
                     aria-checked={isPublic}
+                    aria-label="Public room"
                     onClick={() => setIsPublic((v) => !v)}
                     className="relative h-6 w-11 rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/50"
                     style={{
@@ -243,11 +254,9 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                         : 'oklch(0.82 0.005 75)',
                     }}
                   >
-                    <motion.span
-                      className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm"
-                      animate={{
-                        left: isPublic ? 'calc(100% - 1.375rem)' : '0.125rem',
-                      }}
+                    <m.span
+                      className="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm"
+                      animate={{ x: isPublic ? '1.25rem' : '0rem' }}
                       transition={{
                         type: 'spring',
                         stiffness: 400,
@@ -264,7 +273,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                 )}
 
                 <div className="flex gap-2 pt-1">
-                  <motion.button
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={requestClose}
@@ -272,8 +281,8 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                       font-medium text-foreground/80 hover:bg-accent/60 transition-colors duration-150"
                   >
                     Cancel
-                  </motion.button>
-                  <motion.button
+                  </m.button>
+                  <m.button
                     type="submit"
                     whileTap={{ scale: 0.96 }}
                     disabled={busy || !name.trim()}
@@ -281,12 +290,12 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                       disabled:pointer-events-none disabled:opacity-50"
                   >
                     {busy ? 'Creating…' : 'Create room'}
-                  </motion.button>
+                  </m.button>
                 </div>
               </form>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,
@@ -297,15 +306,13 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
   const server = useServerUserSettings();
   const trimmed = userName?.trim();
   const greetingName = trimmed ? trimmed : 'there';
-  const [isOpen, setIsOpen] = useState(() => {
-    if (server) return !server.compactSidebar;
-    if (typeof window === 'undefined') return true;
-    try {
-      return localStorage.getItem('swm:compact-sidebar') !== '1';
-    } catch {
-      return true;
-    }
-  });
+  // Render the server value first, then re-sync from localStorage after mount.
+  // This keeps SSR and the first client render identical (no hydration mismatch),
+  // while still restoring the cached sidebar state before paint on navigations.
+  const [isOpen, setIsOpen] = useState(() =>
+    server ? !server.compactSidebar : true,
+  );
+  const hasHydratedSidebarRef = useRef(false);
   const [createMounted, setCreateMounted] = useState(false);
   const pathname = usePathname();
   const lgUp = useMediaQuery('(min-width: 1024px)');
@@ -315,6 +322,21 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
   useLayoutEffect(() => {
     isOpenRef.current = isOpen;
   }, [isOpen]);
+
+  // Restore the cached compact-sidebar choice after mount (pre-paint via
+  // useLayoutEffect) so the restored value applies without a visible flash.
+  // A state update is the only way to apply this post-hydration value.
+  useLayoutEffect(() => {
+    if (server || hasHydratedSidebarRef.current) return;
+    hasHydratedSidebarRef.current = true;
+    try {
+      const compact = localStorage.getItem('swm:compact-sidebar') === '1';
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore of persisted UI state after hydration
+      setIsOpen(!compact);
+    } catch {
+      // ignore
+    }
+  }, [server]);
 
   const toggleSidebarWidth = useCallback(() => {
     play('tap');
@@ -411,7 +433,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
     <>
       <AnimatePresence>
         {!lgUp && mobileNavOpen && (
-          <motion.button
+          <m.button
             key="mobile-sidebar-backdrop"
             type="button"
             aria-label="Close navigation"
@@ -427,7 +449,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
         )}
       </AnimatePresence>
 
-      <motion.aside
+      <m.aside
         id="dashboard-sidebar"
         initial={false}
         animate={
@@ -448,7 +470,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
           dark:lg:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04),inset_-12px_0_24px_-12px_rgb(0_0_0/0.32)]"
       >
         {(lgUp || mobileNavOpen) && (
-          <motion.button
+          <m.button
             type="button"
             onClick={handleNavHeaderTap}
             whileTap={{ scale: 0.96 }}
@@ -462,10 +484,10 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                 : 'Close menu'
             }
           >
-            {lgUp ? (
-              <AnimatePresence mode="wait" initial={false}>
-                {isOpen ? (
-                  <motion.span
+            <AnimatePresence mode="wait" initial={false}>
+              {lgUp ? (
+                isOpen ? (
+                  <m.span
                     key="close"
                     className="flex items-center justify-center"
                     initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
@@ -479,9 +501,9 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                     transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
                   >
                     <X size={16} strokeWidth={1.5} />
-                  </motion.span>
+                  </m.span>
                 ) : (
-                  <motion.span
+                  <m.span
                     key="menu"
                     className="flex items-center justify-center"
                     initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
@@ -495,39 +517,42 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                     transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
                   >
                     <Menu size={16} strokeWidth={1.5} />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            ) : (
-              <span className="flex items-center justify-center">
-                <X size={16} strokeWidth={1.5} />
-              </span>
-            )}
-          </motion.button>
+                  </m.span>
+                )
+              ) : (
+                <span
+                  key="mobile-close"
+                  className="flex items-center justify-center"
+                >
+                  <X size={16} strokeWidth={1.5} />
+                </span>
+              )}
+            </AnimatePresence>
+          </m.button>
         )}
 
         <AnimatePresence>
           {revealNavLinks && (
-            <motion.div
+            <m.div
               initial="hidden"
               animate="visible"
               exit="hidden"
               variants={containerVariants}
               className="flex flex-1 flex-col overflow-hidden px-2.5 pb-4"
             >
-              <motion.p
+              <m.p
                 variants={itemVariants}
                 exit={itemExit}
                 className="mb-4 px-1.5 text-[12px] font-medium text-foreground/60"
               >
                 Hi, {greetingName}
-              </motion.p>
+              </m.p>
 
               <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 {NAV_ITEMS.map((item) => {
                   const active = isActive(item.href);
                   return (
-                    <motion.div
+                    <m.div
                       key={item.label}
                       variants={itemVariants}
                       exit={itemExit}
@@ -558,20 +583,20 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                         />
                         {item.label}
                       </Link>
-                    </motion.div>
+                    </m.div>
                   );
                 })}
               </div>
 
-              <motion.div
+              <m.div
                 variants={itemVariants}
                 exit={itemExit}
                 className="mt-2 shrink-0"
               >
                 <WhiteNoiseSidebarSection />
-              </motion.div>
+              </m.div>
 
-              <motion.button
+              <m.button
                 type="button"
                 variants={itemVariants}
                 exit={itemExit}
@@ -587,11 +612,11 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
               >
                 <Plus size={13} strokeWidth={2} />
                 Create New
-              </motion.button>
-            </motion.div>
+              </m.button>
+            </m.div>
           )}
         </AnimatePresence>
-      </motion.aside>
+      </m.aside>
 
       {createMounted && (
         <CreateRoomModal onExited={() => setCreateMounted(false)} />

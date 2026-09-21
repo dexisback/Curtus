@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Users, UserPlus } from 'lucide-react';
 
 export type FriendItem = {
@@ -35,11 +35,22 @@ export default function FriendsPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
       });
+      if (!res.ok) {
+        let message = 'Unable to add friend.';
+        try {
+          const errData = (await res.json()) as { error?: string };
+          if (errData.error) message = errData.error;
+        } catch {
+          // non-JSON error body — keep default message
+        }
+        setError(message);
+        return;
+      }
       const data = (await res.json()) as {
         friend?: FriendItem;
         error?: string;
       };
-      if (!res.ok || !data.friend) {
+      if (!data.friend) {
         setError(data.error ?? 'Unable to add friend.');
         return;
       }
@@ -68,9 +79,10 @@ export default function FriendsPanel({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Add friend by email"
+          aria-label="Add friend by email"
           className="w-full rounded-md border border-border/70 bg-background px-3 py-2 text-[11.5px] text-foreground"
         />
-        <motion.button
+        <m.button
           type="submit"
           whileTap={{ scale: 0.96 }}
           disabled={busy || !email.trim()}
@@ -78,7 +90,7 @@ export default function FriendsPanel({
         >
           <UserPlus size={12} />
           Add
-        </motion.button>
+        </m.button>
       </form>
 
       {error && <p className="mb-2 text-[10.5px] text-destructive">{error}</p>}

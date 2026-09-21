@@ -54,12 +54,14 @@ export function displayLabel(item: LibraryItemView): string {
   return fallbackLabel(item);
 }
 
+const ITEM_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
 export function formatItemDate(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(iso));
+  return ITEM_DATE_FORMATTER.format(new Date(iso));
 }
 
 /** Shape of `item` in POST /api/library JSON (dates are ISO strings after JSON parse). */

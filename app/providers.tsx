@@ -1,5 +1,6 @@
 'use client';
 
+import MotionProvider from '@/components/motion-provider';
 import { ServerUserSettingsProvider } from '@/components/server-user-settings';
 
 import { SoundProvider } from '@/components/sound-provider';
@@ -17,18 +18,20 @@ export default function Providers({
   initialUserSettings: SerializedUserSettings | null;
 }) {
   return (
-    <ServerUserSettingsProvider value={initialUserSettings}>
-      <ThemeProvider>
-        <SoundProvider>
-          <StudyTimerProvider>
-            <WhiteNoiseProvider>
-              {children}
-              <StudyTimerInactivityGuard />
-            </WhiteNoiseProvider>
-          </StudyTimerProvider>
-        </SoundProvider>
-      </ThemeProvider>
-    </ServerUserSettingsProvider>
+    <MotionProvider>
+      <ServerUserSettingsProvider value={initialUserSettings}>
+        <ThemeProvider>
+          <SoundProvider>
+            <StudyTimerProvider>
+              <WhiteNoiseProvider>
+                {children}
+                <StudyTimerInactivityGuard />
+              </WhiteNoiseProvider>
+            </StudyTimerProvider>
+          </SoundProvider>
+        </ThemeProvider>
+      </ServerUserSettingsProvider>
+    </MotionProvider>
   );
 }
 

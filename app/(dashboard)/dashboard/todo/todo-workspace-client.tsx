@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { CalendarDays, CheckSquare, Goal, Pencil, Plus, X } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 import type { TaskType } from './page';
@@ -53,14 +53,14 @@ function dateDiff(target: Date) {
 
 function AnimatedTrashIcon({ open }: { open: boolean }) {
   return (
-    <motion.svg
+    <m.svg
       width="14"
       height="14"
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
     >
-      <motion.g
+      <m.g
         animate={
           open ? { rotate: -14, x: 0, y: -2.4 } : { rotate: 0, x: 0, y: 0 }
         }
@@ -78,7 +78,7 @@ function AnimatedTrashIcon({ open }: { open: boolean }) {
           stroke="currentColor"
           strokeWidth="1.8"
         />
-      </motion.g>
+      </m.g>
       <path
         d="M6 7h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7Z"
         stroke="currentColor"
@@ -90,7 +90,7 @@ function AnimatedTrashIcon({ open }: { open: boolean }) {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-    </motion.svg>
+    </m.svg>
   );
 }
 
@@ -107,7 +107,7 @@ export default function TodoWorkspaceClient({
   const [slicedId, setSlicedId] = useState<string | null>(null);
   const [hoveredDeleteId, setHoveredDeleteId] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const editingTaskIdRef = useRef<string | null>(null);
   const [modalTitle, setModalTitle] = useState('');
   const [modalDescription, setModalDescription] = useState('');
   const [modalType, setModalType] = useState<TaskType>('DAILY');
@@ -132,10 +132,12 @@ export default function TodoWorkspaceClient({
   const dValue = dateDiff(new Date(dDay + 'T12:00:00'));
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided d-day prop changes
     setDDay(initialDdayDate);
   }, [initialDdayDate]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided d-day title prop changes
     setDDayName(initialDdayTitle);
   }, [initialDdayTitle]);
 
@@ -186,7 +188,7 @@ export default function TodoWorkspaceClient({
 
   function openCreateModal() {
     setModalMode('create');
-    setEditingTaskId(null);
+    editingTaskIdRef.current = null;
     setModalTitle('');
     setModalDescription('');
     setModalType('DAILY');
@@ -197,7 +199,7 @@ export default function TodoWorkspaceClient({
 
   function openEditModal(task: TodoTask) {
     setModalMode('edit');
-    setEditingTaskId(task.id);
+    editingTaskIdRef.current = task.id;
     setModalTitle(task.title);
     setModalDescription(task.description ?? '');
     setModalType(task.type);
@@ -219,7 +221,7 @@ export default function TodoWorkspaceClient({
 
   function closeModal() {
     setModalMode(null);
-    setEditingTaskId(null);
+    editingTaskIdRef.current = null;
     setModalBusy(false);
     play('modalClose');
   }
@@ -229,20 +231,13 @@ export default function TodoWorkspaceClient({
     if (!reduceMotion) setTimeout(() => setSlicedId(null), 220);
     else setSlicedId(null);
 
-    let previousCompleted = false;
-    let nextCompleted = false;
-    let found = false;
-    setTasks((prev) => {
-      const row = prev.find((t) => t.id === id);
-      if (!row) return prev;
-      found = true;
-      previousCompleted = row.isCompleted;
-      nextCompleted = !previousCompleted;
-      return prev.map((t) =>
-        t.id === id ? { ...t, isCompleted: nextCompleted } : t,
-      );
-    });
-    if (!found) return;
+    const row = tasks.find((t) => t.id === id);
+    if (!row) return;
+    const previousCompleted = row.isCompleted;
+    const nextCompleted = !previousCompleted;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, isCompleted: nextCompleted } : t)),
+    );
     play(previousCompleted ? 'toggleOff' : 'success');
 
     const nextSeq = (opSeqRef.current.get(id) ?? 0) + 1;
@@ -281,8 +276,8 @@ export default function TodoWorkspaceClient({
     setModalBusy(true);
     try {
       //i aint reading all that shi, happy for you or sad that it happened
-      if (modalMode === 'edit' && editingTaskId) {
-        const res = await fetch(`/api/tasks/${editingTaskId}`, {
+      if (modalMode === 'edit' && editingTaskIdRef.current) {
+        const res = await fetch(`/api/tasks/${editingTaskIdRef.current}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -398,7 +393,7 @@ export default function TodoWorkspaceClient({
               <p className="text-[11px] font-medium text-muted-foreground">
                 Task slicing mode
               </p>
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 whileHover={{ y: -1, scale: 1.04, rotate: 0 }}
@@ -409,7 +404,7 @@ export default function TodoWorkspaceClient({
                 aria-label="Create todo"
               >
                 <Plus size={14} />
-              </motion.button>
+              </m.button>
             </div>
 
             {tasks.length === 0 ? (
@@ -421,11 +416,11 @@ export default function TodoWorkspaceClient({
             ) : (
               <div className="space-y-3">
                 {tasks.map((task) => (
-                  <motion.div
+                  <m.div
                     key={task.id}
                     className="relative flex min-h-[6rem] items-start gap-2 rounded-xl border border-border/50 bg-background/85 px-3 py-3"
                   >
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={() => void markWithSlice(task.id)}
@@ -461,10 +456,10 @@ export default function TodoWorkspaceClient({
                             TYPE_META[task.type].label}
                         </p>
                       </div>
-                    </motion.button>
+                    </m.button>
 
                     <div className="flex shrink-0 flex-col items-center gap-1 pr-1 pt-0.5">
-                      <motion.button
+                      <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         whileHover={{ rotate: -18, x: 0.3 }}
@@ -478,15 +473,15 @@ export default function TodoWorkspaceClient({
                         aria-label="Edit todo"
                       >
                         <Pencil size={12} />
-                        <motion.span
+                        <m.span
                           className="pointer-events-none absolute -bottom-0.5 left-1/2 h-[1.5px] w-3 -translate-x-1/2 rounded-full bg-current opacity-0"
                           initial={false}
                           whileHover={{ opacity: 0.55, scaleX: [0.2, 1] }}
                           transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
                         />
-                      </motion.button>
+                      </m.button>
 
-                      <motion.button
+                      <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         onHoverStart={() => setHoveredDeleteId(task.id)}
@@ -500,12 +495,12 @@ export default function TodoWorkspaceClient({
                         aria-label="Delete todo"
                       >
                         <AnimatedTrashIcon open={hoveredDeleteId === task.id} />
-                      </motion.button>
+                      </m.button>
                     </div>
 
                     <AnimatePresence>
                       {slicedId === task.id && (
-                        <motion.span
+                        <m.span
                           initial={{ opacity: 0, x: -40 }}
                           animate={{ opacity: 0.9, x: 150 }}
                           exit={{ opacity: 0 }}
@@ -514,7 +509,7 @@ export default function TodoWorkspaceClient({
                         />
                       )}
                     </AnimatePresence>
-                  </motion.div>
+                  </m.div>
                 ))}
               </div>
             )}
@@ -602,7 +597,7 @@ export default function TodoWorkspaceClient({
 
       <AnimatePresence initial={false}>
         {modalMode && (
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[120] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -618,7 +613,7 @@ export default function TodoWorkspaceClient({
                 WebkitBackdropFilter: 'blur(4px)',
               }}
             />
-            <motion.div
+            <m.div
               initial={{ y: 8, opacity: 0, scale: 0.985 }}
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 8, opacity: 0, scale: 0.985 }}
@@ -710,7 +705,7 @@ export default function TodoWorkspaceClient({
                 </label>
 
                 <div className="flex justify-end gap-2 pt-1">
-                  <motion.button
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={closeModal}
@@ -718,8 +713,8 @@ export default function TodoWorkspaceClient({
                     className="rounded-[6px] border border-border/70 bg-background px-3 py-1.5 text-[11px] font-medium text-foreground"
                   >
                     Cancel
-                  </motion.button>
-                  <motion.button
+                  </m.button>
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => void saveModalTask()}
@@ -728,11 +723,11 @@ export default function TodoWorkspaceClient({
                       disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {modalBusy ? 'Saving...' : 'Save'}
-                  </motion.button>
+                  </m.button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -19,10 +19,11 @@ async function bumpOpened(id: string, userId: string) {
 }
 
 export const PATCH = withApi(async (request: Request, { params }: Params) => {
-  const session = await requireApiSession();
-  const { id } = await params;
-
-  const raw = await request.text();
+  const [session, { id }, raw] = await Promise.all([
+    requireApiSession(),
+    params,
+    request.text(),
+  ]);
   if (!raw.trim()) {
     await enforce(limiters.sessionsRead, session.user.id);
     const updated = await bumpOpened(id, session.user.id).catch((error) => {
@@ -76,9 +77,8 @@ export const PATCH = withApi(async (request: Request, { params }: Params) => {
 });
 
 export const DELETE = withApi(async (_request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const [session, { id }] = await Promise.all([requireApiSession(), params]);
   await enforce(limiters.libraryWrite, session.user.id);
-  const { id } = await params;
 
   const result = await prisma.libraryItem
     .deleteMany({

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ChevronLeft, ChevronRight, Video, VideoOff } from 'lucide-react';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 
@@ -93,23 +93,20 @@ export default function RoomLeaderboardCarousel({
     return () => clearInterval(i);
   }, []);
 
-  useEffect(() => {
-    if (!current) return;
-    onBoardChange?.(current, safeIndex);
-  }, [current, onBoardChange, safeIndex]);
-
-  const nextBoard = () =>
-    setIndex((v) => {
-      if (boards.length === 0) return 0;
-      const i = Math.min(v, boards.length - 1);
-      return (i + 1) % boards.length;
-    });
-  const prevBoard = () =>
-    setIndex((v) => {
-      if (boards.length === 0) return 0;
-      const i = Math.min(v, boards.length - 1);
-      return (i - 1 + boards.length) % boards.length;
-    });
+  const nextBoard = () => {
+    if (boards.length === 0) return;
+    const i = Math.min(index, boards.length - 1);
+    const next = (i + 1) % boards.length;
+    setIndex(next);
+    onBoardChange?.(boards[next], next);
+  };
+  const prevBoard = () => {
+    if (boards.length === 0) return;
+    const i = Math.min(index, boards.length - 1);
+    const next = (i - 1 + boards.length) % boards.length;
+    setIndex(next);
+    onBoardChange?.(boards[next], next);
+  };
 
   const sortedMembers = useMemo(() => {
     if (!current) return [];
@@ -134,7 +131,7 @@ export default function RoomLeaderboardCarousel({
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={prevBoard}
@@ -143,8 +140,8 @@ export default function RoomLeaderboardCarousel({
             aria-label="Previous room"
           >
             <ChevronLeft size={13} strokeWidth={1.8} />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={nextBoard}
@@ -153,7 +150,7 @@ export default function RoomLeaderboardCarousel({
             aria-label="Next room"
           >
             <ChevronRight size={13} strokeWidth={1.8} />
-          </motion.button>
+          </m.button>
         </div>
       </div>
 
@@ -185,7 +182,7 @@ export default function RoomLeaderboardCarousel({
             const cardClickable = Boolean(onMemberClick);
 
             return (
-              <motion.div
+              <m.div
                 key={member.id}
                 tabIndex={cardClickable ? 0 : undefined}
                 aria-label={cardClickable ? `Open ${member.name}` : undefined}
@@ -264,7 +261,7 @@ export default function RoomLeaderboardCarousel({
 
                 {showSelfCamToggle && (
                   <div className="absolute right-1 top-1 z-20">
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.92 }}
                       disabled={selfCameraStarting}
@@ -289,7 +286,7 @@ export default function RoomLeaderboardCarousel({
                       ) : (
                         <VideoOff size={15} strokeWidth={1.85} />
                       )}
-                    </motion.button>
+                    </m.button>
                   </div>
                 )}
 
@@ -298,7 +295,7 @@ export default function RoomLeaderboardCarousel({
                     <p className="text-[10px] text-white/70">Connecting…</p>
                   </div>
                 )}
-              </motion.div>
+              </m.div>
             );
           })}
         </div>

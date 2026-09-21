@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "generated/**",
     "server/node_modules/**",
+    // Standalone demo apps with their own toolchains/deps (not part of the site):
+    "curtus-demo/**",
+    "curtus-testimonials/**",
   ]),
 ]);
 

@@ -397,17 +397,20 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
               if (!peerIds.has(peerId)) closePeer(roomId, peerId);
             }
 
-            for (const peerId of joined.peers ?? []) {
-              if (runtime.peers.has(peerId)) continue;
-              const peer = createPeer(roomId, peerId);
-              const offer = await peer.createOffer();
-              await peer.setLocalDescription(offer);
-              socket.emit('media:offer', {
-                roomId,
-                toUserId: peerId,
-                description: offer,
-              });
-            }
+            // Independent per-peer negotiation — create/set offers in parallel.
+            await Promise.all(
+              (joined.peers ?? []).map(async (peerId) => {
+                if (runtime.peers.has(peerId)) return;
+                const peer = createPeer(roomId, peerId);
+                const offer = await peer.createOffer();
+                await peer.setLocalDescription(offer);
+                socket.emit('media:offer', {
+                  roomId,
+                  toUserId: peerId,
+                  description: offer,
+                });
+              }),
+            );
           } while (runtime.syncQueued);
         } finally {
           runtime.syncInFlight = false;
@@ -578,6 +581,29 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
+  // Latest-callback refs: the socket subscription below registers once and
+  // reads these at event time instead of tearing down/re-adding listeners
+  // whenever any callback identity changes.
+  const shouldRemainJoinedRef = useRef(shouldRemainJoined);
+  const syncRoomVideoPeersRef = useRef(syncRoomVideoPeers);
+  const createPeerRef = useRef(createPeer);
+  const addPendingCandidatesRef = useRef(addPendingCandidates);
+  const closePeerRef = useRef(closePeer);
+  const closeAllPeersRef = useRef(closeAllPeers);
+  const forceRoomVideoOffRef = useRef(forceRoomVideoOff);
+  const ensureRoomJoinedRef = useRef(ensureRoomJoined);
+
+  useEffect(() => {
+    shouldRemainJoinedRef.current = shouldRemainJoined;
+    syncRoomVideoPeersRef.current = syncRoomVideoPeers;
+    createPeerRef.current = createPeer;
+    addPendingCandidatesRef.current = addPendingCandidates;
+    closePeerRef.current = closePeer;
+    closeAllPeersRef.current = closeAllPeers;
+    forceRoomVideoOffRef.current = forceRoomVideoOff;
+    ensureRoomJoinedRef.current = ensureRoomJoined;
+  });
+
   useEffect(() => {
     const socket = connectWithAuth();
     if (!socket) return;
@@ -593,8 +619,8 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
     }) => {
       const runtime = roomRefs.current.get(payload.roomId);
       if (!runtime) return;
-      if (shouldRemainJoined(runtime)) {
-        syncRoomVideoPeers(payload.roomId);
+      if (shouldRemainJoinedRef.current(runtime)) {
+        syncRoomVideoPeersRef.current(payload.roomId);
       }
     };
 
@@ -605,13 +631,17 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
     }) => {
       console.log('[WebRTC] Received offer from:', payload.fromUserId);
       const runtime = roomRefs.current.get(payload.roomId);
-      if (!runtime || !shouldRemainJoined(runtime)) {
+      if (!runtime || !shouldRemainJoinedRef.current(runtime)) {
         console.warn('[WebRTC] Ignoring offer - room not active');
         return;
       }
-      const peer = createPeer(payload.roomId, payload.fromUserId);
+      const peer = createPeerRef.current(payload.roomId, payload.fromUserId);
       await peer.setRemoteDescription(payload.description);
-      await addPendingCandidates(payload.roomId, payload.fromUserId, peer);
+      await addPendingCandidatesRef.current(
+        payload.roomId,
+        payload.fromUserId,
+        peer,
+      );
       const answer = await peer.createAnswer();
       await peer.setLocalDescription(answer);
       console.log('[WebRTC] Sending answer to:', payload.fromUserId);
@@ -635,7 +665,11 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       await peer.setRemoteDescription(payload.description);
-      await addPendingCandidates(payload.roomId, payload.fromUserId, peer);
+      await addPendingCandidatesRef.current(
+        payload.roomId,
+        payload.fromUserId,
+        peer,
+      );
       console.log('[WebRTC] Answer processed for:', payload.fromUserId);
     };
 
@@ -657,22 +691,22 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
     };
 
     const onPeerLeft = (payload: { roomId: string; userId: string }) => {
-      closePeer(payload.roomId, payload.userId);
+      closePeerRef.current(payload.roomId, payload.userId);
     };
 
     const onRoomKicked = (payload: { roomId: string }) => {
-      forceRoomVideoOff(payload.roomId);
+      forceRoomVideoOffRef.current(payload.roomId);
     };
 
     const onConnect = () => {
       for (const [roomId, runtime] of roomRefs.current.entries()) {
         runtime.joined = false;
-        closeAllPeers(roomId);
-        if (!shouldRemainJoined(runtime)) continue;
+        closeAllPeersRef.current(roomId);
+        if (!shouldRemainJoinedRef.current(runtime)) continue;
 
         // CRITICAL: Wait for room join before restoring video state
         void (async () => {
-          const joinResult = await ensureRoomJoined(roomId);
+          const joinResult = await ensureRoomJoinedRef.current(roomId);
           if (!joinResult.ok) {
             console.error(
               'Failed to rejoin room on reconnect:',
@@ -691,7 +725,7 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
               );
             });
           }
-          syncRoomVideoPeers(roomId);
+          syncRoomVideoPeersRef.current(roomId);
         })();
       }
       socket.emit('presence:refresh');
@@ -715,16 +749,9 @@ export function RoomVideoProvider({ children }: { children: React.ReactNode }) {
       socket.off('connect', onConnect);
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
     };
-  }, [
-    addPendingCandidates,
-    closeAllPeers,
-    closePeer,
-    createPeer,
-    ensureRoomJoined,
-    forceRoomVideoOff,
-    shouldRemainJoined,
-    syncRoomVideoPeers,
-  ]);
+    // Handlers read the latest callbacks via refs, so this subscription is
+    // stable for the component's lifetime.
+  }, []);
 
   const value = useMemo<RoomVideoContextValue>(
     () => ({

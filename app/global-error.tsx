@@ -21,7 +21,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html>
+    <html lang="en">
       <body className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
         <div className="max-w-md space-y-3 text-center">
           <h2 className="text-xl font-semibold">Something went wrong.</h2>

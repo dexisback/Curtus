@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Pencil, X } from 'lucide-react';
 import AvatarCropModal, {
   MAX_AVATAR_SOURCE_BYTES,
@@ -102,6 +102,8 @@ export default function ProfileHeaderEditor({
       return;
     }
     revokeCropBlob();
+    // Revoked via cropBlobUrlRef (see revokeCropBlob/unmount cleanup below).
+    // react-doctor-disable-next-line -- URL is tracked and revoked in revokeCropBlob + unmount cleanup
     const url = URL.createObjectURL(file);
     cropBlobUrlRef.current = url;
     setCropImageSrc(url);
@@ -152,7 +154,7 @@ export default function ProfileHeaderEditor({
           </div>
         </div>
 
-        <motion.button
+        <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
           whileHover={{ y: -1, scale: 1.01 }}
@@ -169,18 +171,18 @@ export default function ProfileHeaderEditor({
             size={17}
             className="transition-transform duration-200 group-hover:-rotate-12 group-hover:translate-x-[1px]"
           />
-          <motion.span
+          <m.span
             className="pointer-events-none absolute bottom-5 h-[1.5px] w-7 rounded-full bg-current opacity-0"
             initial={false}
             whileHover={{ opacity: 1, scaleX: [0.3, 1] }}
             transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
           />
-        </motion.button>
+        </m.button>
       </div>
 
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[120] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -196,7 +198,7 @@ export default function ProfileHeaderEditor({
                 WebkitBackdropFilter: 'blur(4px)',
               }}
             />
-            <motion.div
+            <m.div
               initial={{ y: 8, opacity: 0, scale: 0.985 }}
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 8, opacity: 0, scale: 0.985 }}
@@ -257,7 +259,7 @@ export default function ProfileHeaderEditor({
                   <p className="text-[10.5px] text-destructive">{error}</p>
                 )}
                 <div className="flex justify-end gap-2 pt-1">
-                  <motion.button
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setOpen(false)}
@@ -265,8 +267,8 @@ export default function ProfileHeaderEditor({
                     className="rounded-[6px] border border-border/70 bg-background px-3 py-1.5 text-[11px] font-medium text-foreground"
                   >
                     Cancel
-                  </motion.button>
-                  <motion.button
+                  </m.button>
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => void save()}
@@ -274,11 +276,11 @@ export default function ProfileHeaderEditor({
                     className="app-cta-surface rounded-[6px] px-3 py-1.5 text-[11px] font-medium text-cta-foreground disabled:opacity-60"
                   >
                     {busy ? 'Saving...' : 'Save'}
-                  </motion.button>
+                  </m.button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
 

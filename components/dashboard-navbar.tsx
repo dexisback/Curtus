@@ -2,7 +2,7 @@
 
 import { Menu, Play, Square } from 'lucide-react';
 import { useServerUserSettings } from '@/components/server-user-settings';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useMobileNav } from '@/components/mobile-nav-context';
 import { useSound } from '@/components/sound-provider';
 import { useStudyTimer } from '@/components/study-timer-provider';
@@ -40,7 +40,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
 
   return (
     <header className="relative z-[138] flex w-full shrink-0 items-center justify-between gap-2 px-3 pb-0 pt-1 sm:px-4 sm:pt-2 lg:z-50 lg:justify-end lg:gap-0">
-      <motion.button
+      <m.button
         type="button"
         whileTap={{ scale: 0.96 }}
         onClick={() => (mobileNavOpen ? toggleMobileNav() : openMobileNav())}
@@ -52,9 +52,9 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
         }
       >
         <Menu size={18} strokeWidth={1.7} />
-      </motion.button>
+      </m.button>
 
-      <motion.nav
+      <m.nav
         initial={false}
         id="dashboard-top-nav-controls"
         className="shadow-float relative z-[138] ml-auto flex w-fit max-w-[min(100%,20rem)] items-center gap-0.5 rounded-2xl border border-border/50 bg-card/92 py-1 pl-1 pr-1 backdrop-blur-md
@@ -70,7 +70,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
           </div>
         ) : null}
 
-        <motion.button
+        <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
           disabled={!redisAvailable || busy}
@@ -94,7 +94,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
           ) : (
             <Play size={16} strokeWidth={1.8} className="translate-x-[0.5px]" />
           )}
-        </motion.button>
+        </m.button>
         <SoundToggle className="border-0 bg-transparent shadow-none [box-shadow:none] hover:bg-muted/50" />
         <div className="h-4 w-px bg-border/60" aria-hidden />
         <ThemeToggle className="border-0 bg-transparent shadow-none [box-shadow:none] hover:bg-muted/50" />
@@ -102,7 +102,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
         <div className="pl-0.5 pr-0.5">
           <ProfileDropdown user={user} />
         </div>
-      </motion.nav>
+      </m.nav>
     </header>
   );
 }

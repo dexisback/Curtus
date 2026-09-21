@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 
@@ -14,7 +14,7 @@ export default function SoundToggle({ className }: { className?: string }) {
   };
 
   return (
-    <motion.button
+    <m.button
       type="button"
       whileTap={{ scale: 0.96 }}
       onClick={onToggle}
@@ -33,7 +33,7 @@ export default function SoundToggle({ className }: { className?: string }) {
       ) : (
         <VolumeX size={15} strokeWidth={1.7} className="text-foreground/90" />
       )}
-    </motion.button>
+    </m.button>
   );
 }
 

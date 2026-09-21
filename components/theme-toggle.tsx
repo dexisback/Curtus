@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 import { useTheme } from '@/components/theme-provider';
@@ -75,7 +75,7 @@ export default function ThemeToggle({
   }
 
   return (
-    <motion.button
+    <m.button
       type="button"
       onClick={onToggle}
       title={THEME_BANTER_HOVER}
@@ -91,7 +91,7 @@ export default function ThemeToggle({
     >
       <AnimatePresence mode="wait" initial={false}>
         {isDark ? (
-          <motion.span
+          <m.span
             key="moon"
             className="absolute flex items-center justify-center"
             initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
@@ -105,9 +105,9 @@ export default function ThemeToggle({
             transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
           >
             <Moon size={15} strokeWidth={1.7} className="text-foreground/90" />
-          </motion.span>
+          </m.span>
         ) : (
-          <motion.span
+          <m.span
             key="sun"
             className="absolute flex items-center justify-center"
             initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
@@ -121,10 +121,10 @@ export default function ThemeToggle({
             transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
           >
             <Sun size={15} strokeWidth={1.7} className="text-foreground/90" />
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
-    </motion.button>
+    </m.button>
   );
 }
 

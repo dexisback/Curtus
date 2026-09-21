@@ -49,23 +49,19 @@ const mediaTargetSchema = z.object({
 });
 
 const mediaDescriptionSchema = mediaTargetSchema.extend({
-  description: z
-    .object({
-      type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
-      sdp: z.string().optional(),
-    })
-    .passthrough(),
+  description: z.looseObject({
+    type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
+    sdp: z.string().optional(),
+  }),
 });
 
 const mediaIceCandidateSchema = mediaTargetSchema.extend({
-  candidate: z
-    .object({
-      candidate: z.string(),
-      sdpMid: z.string().nullable().optional(),
-      sdpMLineIndex: z.number().nullable().optional(),
-      usernameFragment: z.string().nullable().optional(),
-    })
-    .passthrough(),
+  candidate: z.looseObject({
+    candidate: z.string(),
+    sdpMid: z.string().nullable().optional(),
+    sdpMLineIndex: z.number().nullable().optional(),
+    usernameFragment: z.string().nullable().optional(),
+  }),
 });
 
 type LiveSession = {

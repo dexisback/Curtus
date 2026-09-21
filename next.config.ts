@@ -1,8 +1,8 @@
-import type { NextConfig } from "next";
-import { buildTrustedAuthOrigins } from "./lib/auth-urls";
+import type { NextConfig } from 'next';
+import { buildTrustedAuthOrigins } from './lib/auth-urls';
 
 function hostFromUrl(value?: string) {
-  if (!value || value.includes("*")) return null;
+  if (!value || value.includes('*')) return null;
   try {
     return new URL(value).host;
   } catch {
@@ -11,12 +11,12 @@ function hostFromUrl(value?: string) {
 }
 
 function stripOrigin(u: string | undefined): string {
-  return (u ?? "").trim().replace(/\/$/, "");
+  return (u ?? '').trim().replace(/\/$/, '');
 }
 
 const useTunnel =
-  process.env.AUTH_USE_TUNNEL === "1" ||
-  process.env.AUTH_USE_TUNNEL?.trim().toLowerCase() === "true";
+  process.env.AUTH_USE_TUNNEL === '1' ||
+  process.env.AUTH_USE_TUNNEL?.trim().toLowerCase() === 'true';
 
 const resolvedNextPublicApp =
   stripOrigin(process.env.NEXT_PUBLIC_APP_URL) ||
@@ -25,7 +25,7 @@ const resolvedNextPublicApp =
       ? process.env.NEXT_PUBLIC_APP_TUNNEL_URL
       : process.env.NEXT_PUBLIC_APP_URL_LOCAL,
   ) ||
-  "http://localhost:3000";
+  'http://localhost:3000';
 
 const resolvedNextPublicSocket =
   stripOrigin(process.env.NEXT_PUBLIC_SOCKET_URL) ||
@@ -34,7 +34,9 @@ const resolvedNextPublicSocket =
       ? process.env.NEXT_PUBLIC_SOCKET_TUNNEL_URL
       : process.env.NEXT_PUBLIC_SOCKET_URL_LOCAL,
   ) ||
-  (process.env.NODE_ENV !== "production" && !useTunnel ? "http://localhost:4001" : "");
+  (process.env.NODE_ENV !== 'production' && !useTunnel
+    ? 'http://localhost:4001'
+    : '');
 
 const allowedDevOrigins = Array.from(
   new Set(
@@ -51,15 +53,17 @@ const nextConfig: NextConfig = {
       ? { NEXT_PUBLIC_SOCKET_URL: resolvedNextPublicSocket }
       : {}),
   },
-  serverExternalPackages: ["better-auth"],
+  serverExternalPackages: ['better-auth'],
   ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
+  turbopack: {
+    root: __dirname,
+  },
 
   async redirects() {
-    return [{ source: "/home", destination: "/dashboard", permanent: true }];
+    return [{ source: '/home', destination: '/dashboard', permanent: true }];
   },
 };
 
 export default nextConfig;
 
 // — next.config.ts: Next.js config — better-auth as server external, optional allowedDevOrigins, /home → /dashboard.
-

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Ban, MoreVertical, UserMinus, UserPlus, X } from 'lucide-react';
 import {
   formatMinutesClock,
@@ -67,7 +67,8 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
           (prev) => prev ?? nextDays[nextDays.length - 1]?.date ?? null,
         );
       } finally {
-        if (!cancelled) setLoading(false);
+        // Safe unconditionally: setting state after unmount is a no-op in React 18+.
+        setLoading(false);
       }
     };
     void load();
@@ -205,7 +206,7 @@ export default function ProfileModal({
       }}
     >
       {open && (
-        <motion.div
+        <m.div
           key="profile-overlay"
           role="dialog"
           aria-modal="true"
@@ -216,6 +217,13 @@ export default function ProfileModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_IN } }}
           onClick={onBackdrop}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              requestClose();
+            }
+          }}
         >
           <div
             className="absolute inset-0 bg-background/20 dark:bg-background/30"
@@ -232,7 +240,7 @@ export default function ProfileModal({
             }}
           />
 
-          <motion.div
+          <m.div
             className="relative z-10 my-auto w-full max-w-md sm:my-0"
             initial={{ opacity: 0, y: 10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -270,7 +278,7 @@ export default function ProfileModal({
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <div className="hidden flex-col gap-1.5 sm:flex sm:flex-row sm:items-center">
-                      <motion.button
+                      <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         className="rounded-lg border border-border/70 bg-card/80 px-2.5 py-1.5 text-[10.5px] font-medium
@@ -278,8 +286,8 @@ export default function ProfileModal({
                         onClick={() => {}}
                       >
                         Ping
-                      </motion.button>
-                      <motion.button
+                      </m.button>
+                      <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         className="rounded-lg border border-border/70 bg-card/80 px-2.5 py-1.5 text-[10.5px] font-medium
@@ -287,10 +295,10 @@ export default function ProfileModal({
                         onClick={() => {}}
                       >
                         View more
-                      </motion.button>
+                      </m.button>
                     </div>
                     <div className="relative" ref={menuRef}>
-                      <motion.button
+                      <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         aria-expanded={menuOpen}
@@ -301,7 +309,7 @@ export default function ProfileModal({
                         onClick={() => setMenuOpen((v) => !v)}
                       >
                         <MoreVertical size={16} strokeWidth={1.75} />
-                      </motion.button>
+                      </m.button>
                       {menuOpen && (
                         <div
                           className="absolute right-0 z-20 mt-1.5 w-[11.5rem] overflow-hidden rounded-xl border border-border/60
@@ -330,7 +338,7 @@ export default function ProfileModal({
                         </div>
                       )}
                     </div>
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       aria-label="Close profile"
@@ -340,12 +348,12 @@ export default function ProfileModal({
                       onClick={requestClose}
                     >
                       <X size={16} strokeWidth={1.75} />
-                    </motion.button>
+                    </m.button>
                   </div>
                 </div>
                 <div className="flex flex-col gap-2 p-2 sm:hidden">
                   <div className="flex gap-1.5">
-                    <motion.button
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       className="flex-1 rounded-lg border border-border/70 bg-card/80 py-1.5 text-center text-[10.5px] font-medium
@@ -353,8 +361,8 @@ export default function ProfileModal({
                       onClick={() => {}}
                     >
                       Ping
-                    </motion.button>
-                    <motion.button
+                    </m.button>
+                    <m.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       className="flex-1 rounded-lg border border-border/70 bg-card/80 py-1.5 text-center text-[10.5px] font-medium
@@ -362,7 +370,7 @@ export default function ProfileModal({
                       onClick={() => {}}
                     >
                       View more
-                    </motion.button>
+                    </m.button>
                   </div>
                 </div>
                 <div className="border-t border-border/50 p-3 sm:p-4">
@@ -370,8 +378,8 @@ export default function ProfileModal({
                 </div>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,
@@ -394,7 +402,7 @@ function MenuItemRow({
   className?: string;
 }) {
   return (
-    <motion.button
+    <m.button
       type="button"
       whileTap={{ scale: 0.98 }}
       className={
@@ -406,7 +414,7 @@ function MenuItemRow({
     >
       <Icon size={13} className="shrink-0 opacity-80" strokeWidth={1.6} />
       {label}
-    </motion.button>
+    </m.button>
   );
 }
 

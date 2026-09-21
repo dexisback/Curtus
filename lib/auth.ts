@@ -1,15 +1,15 @@
-import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
-import { nextCookies } from "better-auth/next-js";
-import { prisma } from "./db";
-import { redis } from "./redis";
-import { buildTrustedAuthOrigins, effectiveBetterAuthUrl } from "./auth-urls";
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { nextCookies } from 'better-auth/next-js';
+import { prisma } from './db';
+import { redis } from './redis';
+import { buildTrustedAuthOrigins, effectiveBetterAuthUrl } from './auth-urls';
 
-const isProd = process.env.NODE_ENV === "production";
+const isProd = process.env.NODE_ENV === 'production';
 const useRedisAuthStorage =
-  (process.env.AUTH_USE_REDIS_SECONDARY ?? "").trim().toLowerCase() === "true";
+  (process.env.AUTH_USE_REDIS_SECONDARY ?? '').trim().toLowerCase() === 'true';
 const useRedisRateLimitStorage =
-  (process.env.AUTH_USE_REDIS_RATELIMIT ?? "").trim().toLowerCase() === "true";
+  (process.env.AUTH_USE_REDIS_RATELIMIT ?? '').trim().toLowerCase() === 'true';
 
 const hasGoogleAuth = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
@@ -34,17 +34,24 @@ function betterAuthSecondaryStorage(r: NonNullable<typeof redis>) {
       delete: async (key: string) => {
         await r.del(key);
       },
+      getAndDelete: async (key: string) => {
+        const val = await r.getdel(key);
+        return val ?? null;
+      },
+      increment: async (key: string) => {
+        return await r.incr(key);
+      },
     },
   };
 }
 
-const trustedProviders: ("google" | "github")[] = [];
-if (hasGoogleAuth) trustedProviders.push("google");
-if (hasGitHubAuth) trustedProviders.push("github");
+const trustedProviders: ('google' | 'github')[] = [];
+if (hasGoogleAuth) trustedProviders.push('google');
+if (hasGitHubAuth) trustedProviders.push('github');
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
-    provider: "postgresql",
+    provider: 'postgresql',
   }),
 
   baseURL: effectiveBetterAuthUrl(),
@@ -72,13 +79,13 @@ export const auth = betterAuth({
     enabled: isProd,
     window: 60,
     max: 100,
-    storage: redis && useRedisRateLimitStorage ? "secondary-storage" : "memory",
+    storage: redis && useRedisRateLimitStorage ? 'secondary-storage' : 'memory',
     customRules: {
-      "/sign-in/social": { window: 60, max: 5 },
-      "/sign-out": { window: 60, max: 10 },
-      "/callback/*": { window: 60, max: 10 },
-      "/get-session": { window: 60, max: 60 },
-      "/delete-user": { window: 600, max: 3 },
+      '/sign-in/social': { window: 60, max: 5 },
+      '/sign-out': { window: 60, max: 10 },
+      '/callback/*': { window: 60, max: 10 },
+      '/get-session': { window: 60, max: 60 },
+      '/delete-user': { window: 600, max: 3 },
     },
   },
 
@@ -114,12 +121,12 @@ export const auth = betterAuth({
     },
     additionalFields: {
       bio: {
-        type: "string",
+        type: 'string',
         required: false,
         input: false,
       },
       lifetimeFocusMinutes: {
-        type: "number",
+        type: 'number',
         required: false,
         defaultValue: 0,
         input: false,
@@ -130,7 +137,7 @@ export const auth = betterAuth({
   advanced: {
     useSecureCookies: isProd,
     ipAddress: {
-      ipAddressHeaders: ["x-forwarded-for", "cf-connecting-ip"],
+      ipAddressHeaders: ['x-forwarded-for', 'cf-connecting-ip'],
     },
   },
 

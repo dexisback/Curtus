@@ -119,12 +119,13 @@ async function main() {
     }
     console.log("Created rooms");
 
+    const usersById = new Map(users.map((u) => [u.id, u]));
     for (const [index, room] of rooms.entries()) {
       const shuffled = [...users].sort(() => rng() - 0.5).slice(0, 6 + (index % 4));
       const hostInList = shuffled.some((u) => u.id === room.hostId);
       const members = hostInList
         ? shuffled
-        : [users.find((u) => u.id === room.hostId), ...shuffled].filter(Boolean);
+        : [usersById.get(room.hostId), ...shuffled].filter(Boolean);
       for (const [i, user] of members.entries()) {
         await prisma.roomMember.create({
           data: {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import { ChevronDown, Trophy } from 'lucide-react';
 import { useStudyTimer } from '@/components/study-timer-provider';
 import type { LeaderboardEntry, Period } from '@/lib/leaderboard';
@@ -92,6 +92,14 @@ export default function LeaderboardClient({
     roomId: string;
   }>(null);
 
+  const loadLeaderboardRef = useRef<
+    (
+      nextPeriod: Period,
+      nextScope: 'global' | 'room',
+      nextRoomId: string,
+    ) => void
+  >(() => {});
+
   const loadLeaderboard = useCallback(
     (nextPeriod: Period, nextScope: 'global' | 'room', nextRoomId: string) => {
       if (inFlightRef.current) {
@@ -125,7 +133,11 @@ export default function LeaderboardClient({
           queuedRef.current = null;
           if (queued) {
             window.setTimeout(() => {
-              loadLeaderboard(queued.period, queued.scope, queued.roomId);
+              loadLeaderboardRef.current(
+                queued.period,
+                queued.scope,
+                queued.roomId,
+              );
             }, 0);
           }
         }
@@ -133,6 +145,10 @@ export default function LeaderboardClient({
     },
     [startTransition],
   );
+
+  useEffect(() => {
+    loadLeaderboardRef.current = loadLeaderboard;
+  });
 
   function switchPeriod(next: Period) {
     if (next === period) return;
@@ -215,7 +231,7 @@ export default function LeaderboardClient({
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
                 <div className="inline-flex items-center rounded-full border border-border/70 bg-muted/35 p-0.5">
-                  <motion.button
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => switchScope('global')}
@@ -228,8 +244,8 @@ export default function LeaderboardClient({
                     }
                   >
                     Global
-                  </motion.button>
-                  <motion.button
+                  </m.button>
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => switchScope('room')}
@@ -242,7 +258,7 @@ export default function LeaderboardClient({
                     }
                   >
                     Room
-                  </motion.button>
+                  </m.button>
                 </div>
 
                 <label className="relative">
@@ -325,7 +341,7 @@ export default function LeaderboardClient({
             {/* Rows */}
             <div className="relative flex-1 overflow-visible md:min-h-0 md:overflow-y-auto">
               <AnimatePresence mode="wait">
-                <motion.ol
+                <m.ol
                   key={`${scope}:${roomId}:${period}`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -362,7 +378,7 @@ export default function LeaderboardClient({
                     const rankColor = RANK_COLORS[entry.rank];
                     const initials = getInitials(entry.name);
                     return (
-                      <motion.li
+                      <m.li
                         key={entry.userId}
                         initial={{ opacity: 0, x: -6 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -372,7 +388,7 @@ export default function LeaderboardClient({
                           ease: [0, 0, 0.58, 1],
                         }}
                       >
-                        <motion.button
+                        <m.button
                           type="button"
                           whileTap={{ scale: 0.99 }}
                           onClick={() => openProfile(entry)}
@@ -429,11 +445,11 @@ export default function LeaderboardClient({
                                 : formatSeconds(todaySeconds)
                               : formatMin(entry.totalMinutes)}
                           </span>
-                        </motion.button>
-                      </motion.li>
+                        </m.button>
+                      </m.li>
                     );
                   })}
-                </motion.ol>
+                </m.ol>
               </AnimatePresence>
 
               {isPending && (

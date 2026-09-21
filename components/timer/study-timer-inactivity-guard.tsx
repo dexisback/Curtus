@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useStudyTimer } from '@/components/study-timer-provider';
 
 const ONE_HOUR_SECONDS = 60 * 60;
@@ -120,7 +120,7 @@ export default function StudyTimerInactivityGuard({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           key="study-timer-guard"
           className="fixed inset-0 z-[160] flex items-end justify-center p-4 sm:items-center"
           initial={{ opacity: 0 }}
@@ -128,7 +128,7 @@ export default function StudyTimerInactivityGuard({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: [0, 0, 0.58, 1] }}
         >
-          <motion.div
+          <m.div
             className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -136,7 +136,7 @@ export default function StudyTimerInactivityGuard({
             aria-hidden
           />
 
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-timer-guard-title"
@@ -187,8 +187,8 @@ export default function StudyTimerInactivityGuard({
                 </button>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

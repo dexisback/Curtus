@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
   ChevronDown,
@@ -56,7 +56,7 @@ function RoomCard({
 }) {
   const router = useRouter();
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -93,7 +93,7 @@ function RoomCard({
               : `${memberCount} members`}
           </span>
         </div>
-        <motion.button
+        <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
           onClick={() => router.push(`/room/${code}`)}
@@ -102,9 +102,9 @@ function RoomCard({
         >
           Enter
           <ArrowRight size={11} strokeWidth={2} />
-        </motion.button>
+        </m.button>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -133,6 +133,7 @@ export default function RoomsClient({
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided boards prop changes
     setBoards(initialBoards);
   }, [initialBoards]);
 
@@ -265,6 +266,7 @@ export default function RoomsClient({
                   <input
                     type="text"
                     placeholder="Room code"
+                    aria-label="Room code"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value)}
                     maxLength={12}
@@ -274,7 +276,7 @@ export default function RoomsClient({
                       focus:outline-none focus:ring-2 focus:ring-ring/40 transition-shadow duration-150"
                   />
                 </div>
-                <motion.button
+                <m.button
                   type="submit"
                   whileTap={{ scale: 0.96 }}
                   disabled={busy || !joinCode.trim()}
@@ -282,11 +284,11 @@ export default function RoomsClient({
                     disabled:pointer-events-none disabled:opacity-50 sm:w-auto"
                 >
                   Join
-                </motion.button>
+                </m.button>
               </form>
               <AnimatePresence>
                 {error && (
-                  <motion.p
+                  <m.p
                     role="alert"
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -294,7 +296,7 @@ export default function RoomsClient({
                     className="mt-2 text-[11px] text-destructive"
                   >
                     {error}
-                  </motion.p>
+                  </m.p>
                 )}
               </AnimatePresence>
             </div>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 import {
   Check,
   ExternalLink,
@@ -202,12 +202,8 @@ export default function LibraryClient({
         setError(body.error ?? 'Could not delete this link.');
         return;
       }
-      let nextActive: string | null = null;
-      setItems((prev) => {
-        const remaining = prev.filter((x) => x.id !== itemId);
-        nextActive = remaining[0]?.id ?? null;
-        return remaining;
-      });
+      setItems((prev) => prev.filter((x) => x.id !== itemId));
+      const nextActive = items.find((x) => x.id !== itemId)?.id ?? null;
       setActiveId((prev) => (prev === itemId ? nextActive : prev));
       if (editingTitleId === itemId) cancelTitleEdit();
       setError(null);
@@ -249,10 +245,11 @@ export default function LibraryClient({
                 }
               }}
               placeholder="Paste YouTube video or playlist URL"
+              aria-label="Paste YouTube video or playlist URL"
               className="h-10 w-full rounded-lg border border-border/70 bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/60 antialiased focus:outline-none focus:ring-2 focus:ring-ring/45"
             />
           </div>
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={openPreview}
@@ -261,7 +258,7 @@ export default function LibraryClient({
           >
             <Plus size={14} />
             {busy ? 'Adding…' : 'Add URL'}
-          </motion.button>
+          </m.button>
         </div>
         {error ? (
           <p className="mt-2 text-[11px] text-destructive">{error}</p>
@@ -290,22 +287,12 @@ export default function LibraryClient({
                     ? 'border-cta/40 bg-cta/10'
                     : 'border-border/50 bg-card/65 hover:bg-accent/55';
                   return (
-                    <motion.div
+                    <m.div
                       key={item.id}
-                      role="button"
-                      tabIndex={0}
                       onClick={(e) => {
                         if (editingTitleId === item.id) return;
                         if (isInteractiveTarget(e.target)) return;
                         void openItem(item.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (editingTitleId === item.id) return;
-                        if (e.target !== e.currentTarget) return;
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          void openItem(item.id);
-                        }
                       }}
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -332,6 +319,7 @@ export default function LibraryClient({
                                 onChange={(e) => setDraftTitle(e.target.value)}
                                 maxLength={200}
                                 disabled={titleBusyId === item.id}
+                                aria-label="Edit title"
                                 onKeyDown={(e) => {
                                   e.stopPropagation();
                                   if (e.key === 'Enter') {
@@ -371,7 +359,7 @@ export default function LibraryClient({
                           </span>
                           {editingTitleId === item.id ? (
                             <>
-                              <motion.button
+                              <m.button
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 disabled={titleBusyId === item.id}
@@ -381,8 +369,8 @@ export default function LibraryClient({
                                 title="Save title"
                               >
                                 <Check size={12} strokeWidth={1.85} />
-                              </motion.button>
-                              <motion.button
+                              </m.button>
+                              <m.button
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 onClick={cancelTitleEdit}
@@ -391,10 +379,10 @@ export default function LibraryClient({
                                 title="Cancel title edit"
                               >
                                 <X size={12} strokeWidth={1.85} />
-                              </motion.button>
+                              </m.button>
                             </>
                           ) : (
-                            <motion.button
+                            <m.button
                               type="button"
                               whileTap={{ scale: 0.96 }}
                               onClick={() => beginEditTitle(item)}
@@ -402,9 +390,9 @@ export default function LibraryClient({
                               aria-label="Edit title"
                             >
                               <Pencil size={12} strokeWidth={1.75} />
-                            </motion.button>
+                            </m.button>
                           )}
-                          <motion.button
+                          <m.button
                             type="button"
                             whileTap={{ scale: 0.96 }}
                             disabled={deleteBusyId === item.id}
@@ -414,7 +402,7 @@ export default function LibraryClient({
                             title="Delete link"
                           >
                             <Trash2 size={12} strokeWidth={1.75} />
-                          </motion.button>
+                          </m.button>
                         </div>
                       </div>
                       <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground antialiased">
@@ -423,7 +411,7 @@ export default function LibraryClient({
                           Resume
                         </span>
                         <div className="flex items-center gap-1">
-                          <motion.button
+                          <m.button
                             type="button"
                             whileTap={{ scale: 0.96 }}
                             onClick={(e) => {
@@ -433,7 +421,7 @@ export default function LibraryClient({
                             className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                           >
                             Watch on dashboard
-                          </motion.button>
+                          </m.button>
                           <a
                             href={item.url}
                             target="_blank"
@@ -450,7 +438,7 @@ export default function LibraryClient({
                           </a>
                         </div>
                       </div>
-                    </motion.div>
+                    </m.div>
                   );
                 })}
               </AnimatePresence>
@@ -490,7 +478,7 @@ export default function LibraryClient({
               ? 'border-cta/40 bg-cta/12 text-foreground'
               : 'border-border/45 bg-transparent text-foreground/90 hover:bg-foreground/[0.05]';
             return (
-              <motion.button
+              <m.button
                 key={sound.id}
                 type="button"
                 whileTap={{ scale: 0.98 }}
@@ -498,7 +486,7 @@ export default function LibraryClient({
                 className={`flex h-11 items-center justify-center rounded-lg border px-3 text-xs font-medium leading-snug tracking-tight transition-colors ${toneClass}`}
               >
                 {sound.label}
-              </motion.button>
+              </m.button>
             );
           })}
         </div>
@@ -515,7 +503,7 @@ export default function LibraryClient({
               <span className="min-w-0 flex-1 truncate text-xs font-medium leading-snug tracking-tight text-foreground/90">
                 {sound.label}
               </span>
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() =>
@@ -534,7 +522,7 @@ export default function LibraryClient({
                     aria-hidden
                   />
                 )}
-              </motion.button>
+              </m.button>
             </div>
           ))}
         </div>
@@ -542,7 +530,7 @@ export default function LibraryClient({
 
       <AnimatePresence>
         {previewOpen ? (
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[140] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -553,7 +541,7 @@ export default function LibraryClient({
             }}
           >
             <div className="absolute inset-0 bg-background/45 backdrop-blur-sm" />
-            <motion.div
+            <m.div
               initial={{ y: 8, opacity: 0, scale: 0.985 }}
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 8, opacity: 0, scale: 0.985 }}
@@ -584,8 +572,8 @@ export default function LibraryClient({
                   {busy ? 'Adding…' : 'Save to library'}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
     </div>

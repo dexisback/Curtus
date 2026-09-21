@@ -2,7 +2,7 @@
 
 import { useRef, type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
+import { m, useMotionValue, useSpring, useTransform } from 'motion/react';
 import {
   Focus,
   Library,
@@ -102,7 +102,7 @@ function DockIcon({
 
   const Icon = item.icon;
   return (
-    <motion.button
+    <m.button
       ref={ref}
       type="button"
       style={{ width: size, height: size, y }}
@@ -126,7 +126,7 @@ function DockIcon({
         {item.label}
       </span>
       <Icon size={18} strokeWidth={1.7} className="opacity-85" />
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -166,7 +166,7 @@ function StudyTimerDockControl() {
       >
         {active ? formatElapsed(activeTotalSeconds) : idleLabel}
       </span>
-      <motion.button
+      <m.button
         type="button"
         style={{
           width: hoverEnabled ? 46 : 42,
@@ -216,7 +216,7 @@ function StudyTimerDockControl() {
             className="translate-x-[1px] opacity-90"
           />
         )}
-      </motion.button>
+      </m.button>
     </div>
   );
 }
@@ -262,7 +262,7 @@ export default function FloatingDock() {
   const hoverEnabled = useMediaQuery('(min-width: 640px)');
 
   return (
-    <motion.div
+    <m.div
       initial={false}
       onMouseMove={
         hoverEnabled ? (event) => mouseX.set(event.clientX) : undefined
@@ -276,7 +276,7 @@ export default function FloatingDock() {
       >
         <DockWithTheme mouseX={mouseX} />
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { requestPresenceRefresh } from '@/lib/socket';
@@ -43,6 +44,12 @@ export function StudyTimerProvider({
   const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  // Latest-value mirrors so async callbacks can reconcile without nesting
+  // setState calls inside state updaters (updaters must stay pure). Kept in
+  // sync explicitly wherever the state setters are called below.
+  const dayKeyRef = useRef(dayKey);
+  const todaySecondsRef = useRef(todaySeconds);
+
   const refresh = useCallback(async () => {
     try {
       const res = await fetch('/api/timer-state', {
@@ -57,23 +64,23 @@ export function StudyTimerProvider({
       setRedisAvailable(next.redisAvailable);
       setActive(next.active);
       setStartedAtMs(next.startedAtMs);
-      setDayKey((prevDayKey) => {
-        setTodaySeconds((prevSeconds) =>
-          reconcileTodaySeconds({
-            previousDayKey: prevDayKey,
-            previousTodaySeconds: prevSeconds,
-            incomingDayKey: next.dayKey,
-            incomingTodaySeconds: next.todaySeconds,
-          }),
-        );
-        return next.dayKey;
+      const reconciledSeconds = reconcileTodaySeconds({
+        previousDayKey: dayKeyRef.current,
+        previousTodaySeconds: todaySecondsRef.current,
+        incomingDayKey: next.dayKey,
+        incomingTodaySeconds: next.todaySeconds,
       });
+      todaySecondsRef.current = reconciledSeconds;
+      dayKeyRef.current = next.dayKey;
+      setTodaySeconds(reconciledSeconds);
+      setDayKey(next.dayKey);
     } catch {
       /* ignore */
     }
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial timer sync from the server on mount
     void refresh();
   }, [refresh]);
 
@@ -172,12 +179,17 @@ export function StudyTimerProvider({
             0,
             Math.floor(data.session?.durationSec ?? 0),
           );
-          setTodaySeconds((prev) =>
-            Math.max(next.todaySeconds, prev + durationSec),
+          const reconciledSeconds = Math.max(
+            next.todaySeconds,
+            todaySecondsRef.current + durationSec,
           );
+          todaySecondsRef.current = reconciledSeconds;
+          setTodaySeconds(reconciledSeconds);
         } else {
+          todaySecondsRef.current = next.todaySeconds;
           setTodaySeconds(next.todaySeconds);
         }
+        dayKeyRef.current = next.dayKey;
         setDayKey(next.dayKey);
         setRedisAvailable(next.redisAvailable);
       }

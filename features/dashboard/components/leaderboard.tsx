@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudyTimer } from '@/components/study-timer-provider';
 import { connectWithAuth } from '@/lib/socket';
@@ -57,7 +57,7 @@ export default function Leaderboard({
   const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const [boards, setBoards] = useState(initialBoards);
   const [selected, setSelected] = useState<ProfileModalUser | null>(null);
-  const [activeBoardId, setActiveBoardId] = useState<string | null>(
+  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(
     initialBoards[0]?.id ?? null,
   );
   const [activeVideoEnabledUserIds, setActiveVideoEnabledUserIds] = useState<
@@ -74,10 +74,20 @@ export default function Leaderboard({
     [boards, currentUserId, active, startedAtMs, todaySeconds],
   );
 
-  const activeBoard =
-    displayBoards.find((board) => board.id === activeBoardId) ??
-    displayBoards[0] ??
-    null;
+  const activeBoardId = useMemo(() => {
+    if (displayBoards.length === 0) return null;
+    if (
+      selectedBoardId &&
+      displayBoards.some((board) => board.id === selectedBoardId)
+    ) {
+      return selectedBoardId;
+    }
+    return displayBoards[0].id;
+  }, [selectedBoardId, displayBoards]);
+
+  const activeBoard = activeBoardId
+    ? (displayBoards.find((board) => board.id === activeBoardId) ?? null)
+    : null;
   const { streamForMember, hasVideoForMember } = useDashboardRoomVideo({
     roomId: activeBoard?.id ?? null,
     videoEnabledUserIds: activeVideoEnabledUserIds,
@@ -85,25 +95,9 @@ export default function Leaderboard({
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided boards prop changes
     setBoards(initialBoards);
   }, [initialBoards]);
-
-  useEffect(() => {
-    if (displayBoards.length === 0) {
-      setActiveBoardId(null);
-      return;
-    }
-    if (
-      !activeBoardId ||
-      !displayBoards.some((board) => board.id === activeBoardId)
-    ) {
-      setActiveBoardId(displayBoards[0].id);
-    }
-  }, [activeBoardId, displayBoards]);
-
-  useEffect(() => {
-    setActiveVideoEnabledUserIds([]);
-  }, [activeBoardId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +170,8 @@ export default function Leaderboard({
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale video members when switching boards, before re-subscribing
+    setActiveVideoEnabledUserIds([]);
     const socket = connectWithAuth();
     if (!socket || !activeBoardId) return;
 
@@ -213,7 +209,7 @@ export default function Leaderboard({
   return (
     <>
       <div className="flex h-full min-h-0 w-full min-w-0 max-w-[100vw] items-stretch justify-start pl-0.5 pr-0 pt-1 pb-2">
-        <motion.div
+        <m.div
           className={
             (allowPanelDrag ? 'app-cursor-drag ' : '') +
             'relative h-full min-h-0 w-full min-w-0 max-w-full border border-black/[0.035] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]'
@@ -243,7 +239,7 @@ export default function Leaderboard({
                   compact
                   currentUserId={currentUserId}
                   onMemberClick={openProfile}
-                  onBoardChange={(board) => setActiveBoardId(board.id)}
+                  onBoardChange={(board) => setSelectedBoardId(board.id)}
                   streamForMember={streamForMember}
                   hasVideoForMember={hasVideoForMember}
                 />
@@ -256,7 +252,7 @@ export default function Leaderboard({
               )}
             </div>
           </div>
-        </motion.div>
+        </m.div>
       </div>
 
       {selected && (

@@ -64,16 +64,28 @@ export default async function RoomVideoCallPage({
 
         <div className="pointer-events-none absolute bottom-5 left-0 right-0 flex justify-center">
           <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border/40 bg-background/85 px-3 py-2 backdrop-blur-md">
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted">
+            <button
+              aria-label="Unmute microphone"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted"
+            >
               <Mic size={16} />
             </button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted">
+            <button
+              aria-label="Turn on camera"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted"
+            >
               <Video size={16} />
             </button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted">
+            <button
+              aria-label="Mute microphone"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted"
+            >
               <MicOff size={16} />
             </button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted">
+            <button
+              aria-label="Turn off camera"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-foreground hover:bg-muted"
+            >
               <VideoOff size={16} />
             </button>
             <Link

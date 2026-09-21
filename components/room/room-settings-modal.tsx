@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Copy, Settings, Trash2, X } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 
@@ -43,7 +43,7 @@ export default function RoomSettingsModal({
   return createPortal(
     <AnimatePresence initial={false}>
       {open && (
-        <motion.div
+        <m.div
           key="room-settings"
           className="fixed inset-0 z-[130] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
@@ -58,14 +58,14 @@ export default function RoomSettingsModal({
             }
           }}
         >
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-background/45 backdrop-blur-sm"
             aria-hidden
           />
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="room-settings-title"
@@ -166,8 +166,8 @@ export default function RoomSettingsModal({
                 </button>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

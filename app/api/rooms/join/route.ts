@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { prisma } from "@/lib/db";
-import { requireApiSession, withApi } from "@/lib/api-session";
-import { parseRequestJson } from "@/lib/api";
-import { limiters, enforce } from "@/lib/ratelimit";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { prisma } from '@/lib/db';
+import { requireApiSession, withApi } from '@/lib/api-session';
+import { parseRequestJson } from '@/lib/api';
+import { limiters, enforce } from '@/lib/ratelimit';
 
 const joinRoomSchema = z.object({
   code: z.string().trim().min(1).max(12),
@@ -11,9 +11,10 @@ const joinRoomSchema = z.object({
 
 export const POST = withApi(async (request: Request) => {
   const session = await requireApiSession();
-  const rlHeaders = await enforce(limiters.roomsJoin, session.user.id);
-
-  const parsed = await parseRequestJson(request, joinRoomSchema);
+  const [rlHeaders, parsed] = await Promise.all([
+    enforce(limiters.roomsJoin, session.user.id),
+    parseRequestJson(request, joinRoomSchema),
+  ]);
   if (!parsed.success) return parsed.response;
 
   const room = await prisma.room.findUnique({
@@ -21,12 +22,13 @@ export const POST = withApi(async (request: Request) => {
     select: { id: true, code: true },
   });
 
-  if (!room) return NextResponse.json({ error: "Room not found." }, { status: 404 });
+  if (!room)
+    return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
 
   await prisma.roomMember.upsert({
     where: { userId_roomId: { userId: session.user.id, roomId: room.id } },
     update: {},
-    create: { userId: session.user.id, roomId: room.id, role: "MEMBER" },
+    create: { userId: session.user.id, roomId: room.id, role: 'MEMBER' },
   });
 
   return NextResponse.json({ code: room.code }, { headers: rlHeaders });
