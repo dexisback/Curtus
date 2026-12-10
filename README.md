@@ -47,8 +47,9 @@ Whether you're studying for exams or just need a quiet place to get work done al
 ## Features
 
 - **Study Rooms**: Join open community rooms or create private, invite-only rooms for you and your friends.
-- **WebRTC Video & Chat**: Peer-to-peer WebRTC mesh architecture for ultra-low latency video streaming, keeping you visually accountable alongside real-time text chat.
-- **Focus Timer**: Built-in study timers to track your deep work sessions automatically.
+- **Video & Chat**: Camera-only video over [LiveKit](https://livekit.io/), keeping you visually accountable alongside real-time text chat.
+- **Stay in your room**: Browse the rest of the app without leaving. A navbar pill shows your room and live study time.
+- **Focus Timer**: Built-in study timers to track your deep work sessions automatically. The study day resets at 5 AM IST.
 - **Global Leaderboards**: Track your total study duration, maintain daily streaks, and view global rankings.
 - **Task & D-Day Tracking**: Organize daily to-dos and set countdowns for upcoming deadlines or exams.
 - **White Noise Library**: Built-in ambient audio to help you stay focused.
@@ -59,52 +60,58 @@ Whether you're studying for exams or just need a quiet place to get work done al
 
 ## Architecture
 
-Curtus uses a decoupled architecture. The frontend handles standard requests and UI state, while a standalone Node.js server acts as the WebRTC signaling layer and real-time state synchronizer. Video feeds are established via direct peer-to-peer connections to minimize server bandwidth.
+Curtus uses a decoupled architecture:
+
+- The **Next.js app** serves pages and the REST API. It owns every write: rooms, membership, the study timer.
+- A standalone **Socket.IO server** handles who is in a room, camera slots and chat. The app tells it about changes through a signed endpoint (`POST /internal/events`), so everyone sees them immediately.
+- **LiveKit Cloud** carries video. The app issues short-lived tokens that only allow publishing a camera.
 
 ```mermaid
 graph TD
     Client["Web Client (Next.js and React)"]
-    PeerClient["Peer Web Client"]
-    
-    subgraph Frontend ["Next.js Web Server"]
-        NextApp["Next.js App Router"]
+
+    subgraph Frontend ["Next.js on Vercel"]
+        NextApp["App Router and REST API"]
         Auth["Better-Auth"]
         NextApp <--> Auth
     end
-    
-    subgraph Realtime ["Socket.IO Server"]
-        SocketServer["Standalone Node.js Server"]
-        Events["Signaling, Event Handlers and State Sync"]
-        SocketServer <--> Events
+
+    subgraph Realtime ["Socket.IO server on Render"]
+        SocketServer["Room presence, camera slots, chat"]
     end
-    
+
+    LiveKit["LiveKit Cloud (video)"]
+
     subgraph Infrastructure ["Data and Caching"]
-        Postgres[("Neon Postgres DB")]
-        Prisma["Prisma ORM"]
+        Postgres[("Neon Postgres")]
         Redis[("Upstash Redis")]
-        Prisma <--> Postgres
     end
 
     Client <-->|REST and RSC| NextApp
-    Client <-->|WebSockets| SocketServer
-    Client <-->|WebRTC P2P Mesh Video| PeerClient
+    Client <-->|WebSocket| SocketServer
+    Client <-->|WebRTC video| LiveKit
+    NextApp -->|Signed events| SocketServer
 
-    NextApp <-->|Queries and Mutations| Prisma
-    SocketServer <-->|Queries and Mutations| Prisma
-    SocketServer <-->|PubSub and Presence| Redis
-    NextApp <-->|Rate Limiting| Redis
+    NextApp <--> Postgres
+    NextApp <-->|Live timers, leaderboards, rate limits| Redis
+    SocketServer <--> Postgres
+    SocketServer <-->|Reads live timers, rate limits| Redis
 ```
+
+Room presence lives in the socket server's memory, so it runs as a single instance. Running several would need a shared adapter.
+
+Code used by both the app and the socket server lives in `shared/`.
 
 ---
 
 ## Tech Stack
 
 - **Frontend Application**: [Next.js 16](https://nextjs.org/) (App Router), React 19
-- **Video Streaming Layer**: WebRTC (P2P Mesh Network)
+- **Video**: [LiveKit](https://livekit.io/) (WebRTC SFU)
 - **Styling & Components**: [Tailwind CSS v4](https://tailwindcss.com/), Radix UI, Shadcn
 - **Animation**: [Framer Motion](https://www.framer.com/motion/), [GSAP](https://gsap.com/)
 - **Database Layer**: [Neon Postgres](https://neon.tech/), [Prisma v7 ORM](https://www.prisma.io/)
-- **Real-time Server**: [Socket.IO](https://socket.io/) (Node.js) for WebRTC signaling and data sync
+- **Real-time Server**: [Socket.IO](https://socket.io/) (Node.js) for presence and chat
 - **Caching & Rate Limiting**: [Upstash Redis](https://upstash.com/), RateLimit, QStash
 - **Observability**: OpenTelemetry, Prometheus, Grafana Cloud (Tempo)
 
@@ -112,7 +119,7 @@ graph TD
 
 ## Known Limitations
 
-- **Video Capacity Restrictions**: Video calls utilize a peer-to-peer (P2P) WebRTC mesh network architecture. Because each participant must send and receive streams to every other participant, bandwidth and CPU usage scale exponentially. Therefore, video streams are limited to a maximum of 4 concurrent users per room to maintain performance and client stability.
+- **Cameras per room**: Limited to 4 at once by default (`ROOM_CAMERA_LIMIT` on the socket server). LiveKit's free tier is metered by participant minutes, so the app only connects when a camera is on.
 - **Microphones Intentionally Disabled**: To strictly preserve the quiet, distraction-free "study library" atmosphere, audio transmission (microphones) is permanently disabled. Communication is strictly limited to text chat and visual accountability.
 
 ---
@@ -153,6 +160,7 @@ cp .env.example .env
 - `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET`: Authentication credentials.
 - `UPSTASH_REDIS_URL` / `UPSTASH_REDIS_TOKEN`: Redis connection parameters.
 - `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_SOCKET_URL`: Public URIs for the frontend and socket server.
+- `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`: from a [LiveKit Cloud](https://cloud.livekit.io/) project. Needed for video only.
 
 *(Note: OAuth keys such as `GOOGLE_CLIENT_ID` are optional but required for social login).*
 
@@ -163,6 +171,9 @@ Generate the Prisma client and optionally seed the database:
 ```bash
 # Generate Prisma client
 npx prisma generate
+
+# Apply migrations
+npx prisma migrate deploy
 
 # Seed initial data
 npm run db:seed
@@ -193,7 +204,19 @@ The application will be accessible at `http://localhost:3000`.
 - `npm start` — Run the compiled Next.js application.
 - `npm run check` — Execute ESLint and TypeScript type checking.
 - `npm test` — Run Vitest unit and integration tests.
+- `npm run test:e2e` — Two-browser Playwright tests of rooms, video and the timer. Start both servers first, and point `DATABASE_URL` at a database you don't mind adding test users to. Needs `npx playwright install chromium` once (or set `E2E_BROWSER_CHANNEL=chrome`).
 - `npm run format` — Format the codebase using Prettier.
+
+---
+
+## Scheduled Jobs
+
+Set these up as [QStash](https://upstash.com/docs/qstash) schedules that `POST` to the app:
+
+| Endpoint | Schedule | Does |
+|---|---|---|
+| `/api/jobs/reconcile-sessions` | every 2 minutes (`*/2 * * * *`) | Ends timers whose browser went away |
+| `/api/jobs/rebuild-leaderboards` | hourly (`0 * * * *`) | Rebuilds cached leaderboards from the database |
 
 ---
 
