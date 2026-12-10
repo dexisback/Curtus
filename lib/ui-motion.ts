@@ -1,46 +1,21 @@
-/**
- * Shared Motion / Framer presets — short durations (≤300ms), ease-out entrances,
- * ease-in exits, springs with no bounce for UI chrome (see make-interfaces-feel-better).
- */
+/** Motion rules: docs/phase-2-mobile-and-motion.md, section 5. */
 
-/** State changes, hovers — cubic-bezier(0.2, 0, 0, 1) */
-export const EASE_OUT_SMOOTH = [0.2, 0, 0, 1] as const;
+/** Enters and exits: starts fast, so the response feels instant. Never ease-in. */
+export const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
-/** Entrances / reveals — ease-out */
-export const EASE_OUT = [0, 0, 0.58, 1] as const;
+/** Something already on screen moving or changing size. */
+export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const;
 
-/** Exits — ease-in (slightly softer leave) */
-export const EASE_IN = [0.42, 0, 1, 1] as const;
+/** iOS-like drawer curve. */
+export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
 
-export const DURATION = {
-  /** Micro-interactions: hover ring, icon swap */
-  fast: 0.18,
-  /** Panels, dropdowns, rows */
-  medium: 0.22,
-  /** Modals, larger surfaces */
-  slow: 0.28,
-} as const;
-
-/** Icon cross-fade / small UI spring — bounce must stay 0 */
-export const SPRING_SNAP = {
-  type: "spring" as const,
-  stiffness: 420,
-  damping: 34,
-  mass: 0.55,
-};
-
-/** Draggable dashboard panels — balanced, low oscillation */
-export const SPRING_DRAG_RELEASE = {
-  bounceStiffness: 520,
-  bounceDamping: 38,
-};
-
-/** Subtle lift on hover for textured panels */
-export const SPRING_HOVER = {
-  type: "spring" as const,
-  stiffness: 380,
-  damping: 32,
-  mass: 0.58,
-};
-
-export const TAP_SCALE = 0.96;
+/** Modals and panels. */
+export const ENTER = { duration: 0.2, ease: EASE_OUT };
+/** Leaving is always faster than arriving. */
+export const EXIT = { duration: 0.12, ease: EASE_OUT };
+/** Dropdowns, toggles, inline messages. */
+export const QUICK = { duration: 0.15, ease: EASE_OUT };
+/** Press feedback, and the default for anything without its own transition. */
+export const PRESS = { duration: 0.16, ease: EASE_OUT };
+/** Layout moving on screen: the sidebar rail, room tiles reflowing. */
+export const MOVE = { duration: 0.22, ease: EASE_IN_OUT };

@@ -49,6 +49,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Stronger than Tailwind's defaults; same curves as lib/ui-motion.ts */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 :root {
   /* L0 — app canvas (~#F6F4F0): darker than panels for clearer falloff */
   --background: oklch(0.962 0.008 78);
@@ -187,12 +193,15 @@
       background-color 0.22s ease,
       opacity 0.2s ease;
   }
-  .app-cta-surface:hover:not(:disabled) {
-    background-color: color-mix(in oklch, var(--cta) 86%, white 14%);
-    box-shadow:
-      0 1px 3px rgb(22 25 37 / 0.045),
-      0 12px 32px color-mix(in oklch, var(--cta) 13%, transparent),
-      inset 0 1px 0 rgb(255 255 255 / 0.22);
+  /* touch screens keep a hover after a tap, so only mice get it */
+  @media (hover: hover) and (pointer: fine) {
+    .app-cta-surface:hover:not(:disabled) {
+      background-color: color-mix(in oklch, var(--cta) 86%, white 14%);
+      box-shadow:
+        0 1px 3px rgb(22 25 37 / 0.045),
+        0 12px 32px color-mix(in oklch, var(--cta) 13%, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 0.22);
+    }
   }
   .app-cta-surface:active:not(:disabled) {
     background-color: color-mix(in oklch, var(--cta) 92%, black 8%);
@@ -296,15 +305,31 @@
   }
 }
 
+/* iOS zooms into any input under 16px and never zooms back out */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply h-full w-full overflow-x-hidden;
+    -webkit-tap-highlight-color: transparent;
+    /* no pull-to-refresh: it would reload you out of a room */
+    overscroll-behavior: none;
   }
   body {
     @apply h-full w-full overflow-x-hidden text-foreground font-sans;
+    overscroll-behavior: none;
+    /* content clears the notch in landscape; zero in portrait */
+    padding-inline: env(safe-area-inset-left, 0px)
+      env(safe-area-inset-right, 0px);
     background-color: var(--background);
     /* Minimal texture: visible (but still subtle) top blooms + hatch + paper grain */
     background-image:
@@ -385,5 +410,17 @@
 
   p {
     text-wrap: pretty;
+  }
+  /* taps fire at once, with no wait for a double-tap zoom */
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  /* a long press on a control shouldn't select its label */
+  button,
+  [role='button'] {
+    -webkit-user-select: none;
+    user-select: none;
   }
 }

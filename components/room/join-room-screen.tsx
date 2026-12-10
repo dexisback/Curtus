@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { m } from 'motion/react';
+import { ENTER } from '@/lib/ui-motion';
 import { Users } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -42,7 +43,7 @@ export default function JoinRoomScreen({
       <m.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: [0, 0, 0.58, 1] }}
+        transition={ENTER}
         className="shadow-float w-full max-w-sm rounded-2xl border border-border/50 bg-card p-6 text-center"
       >
         <h1 className="text-balance text-[17px] font-semibold tracking-tight text-foreground">

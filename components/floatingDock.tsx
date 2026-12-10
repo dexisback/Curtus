@@ -124,8 +124,8 @@ function DockIcon({
         className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-md border border-border/60
           bg-popover/95 px-2 py-1 text-[11px] leading-none text-foreground/85 opacity-0
           shadow-[0_1px_2px_rgba(17,24,39,0.08)] backdrop-blur-sm
-          transition-[opacity,transform] duration-200
-          [transition-timing-function:cubic-bezier(0.2,0,0,0.1)]
+          transition-[opacity,transform] duration-150
+          ease-out
           group-hover:-translate-y-0.5 group-hover:opacity-100
           dark:shadow-md"
       >
@@ -202,7 +202,7 @@ function StudyTimerDockControl() {
           className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border/60
             bg-popover/95 px-2 py-1 text-[11px] leading-none text-foreground/85 opacity-0
             shadow-[0_1px_2px_rgba(17,24,39,0.08)] backdrop-blur-sm
-            transition-[opacity,transform] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,0.1)]
+            transition-[opacity,transform] duration-150 ease-out
             group-hover:-translate-y-0.5 group-hover:opacity-100
             dark:shadow-md"
         >

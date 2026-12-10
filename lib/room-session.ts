@@ -61,9 +61,12 @@ export function applyRoomEvent(
           ...member,
           online: event.online,
           camera: event.online && member.camera,
+          mic: event.online && member.mic,
         };
       case 'presence:camera':
         return { ...member, camera: event.camera };
+      case 'presence:mic':
+        return { ...member, mic: event.mic };
       case 'member:timer':
         return {
           ...member,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
+import { EXIT, QUICK } from '@/lib/ui-motion';
 import { LogOut, MoreHorizontal, Settings } from 'lucide-react';
 
 /** Overflow menu: settings for the host, leaving for everyone else. */
@@ -58,11 +59,11 @@ export default function RoomMenu({
       <AnimatePresence>
         {open ? (
           <m.div
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={{ duration: 0.16 }}
-            className="shadow-float absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-border/60 bg-popover p-1"
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
+            className="shadow-float absolute right-0 z-40 mt-1.5 w-56 origin-top-right rounded-xl border border-border/60 bg-popover p-1"
           >
             {isHost ? (
               <button

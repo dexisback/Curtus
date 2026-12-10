@@ -49,7 +49,7 @@ describe('video token route', () => {
       roomJoin: true,
       canSubscribe: true,
       canPublishData: false,
-      canPublishSources: ['camera'],
+      canPublishSources: ['camera', 'microphone'],
     });
   });
 

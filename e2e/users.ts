@@ -47,7 +47,7 @@ export async function signedInUser(
 
   const context = await browser.newContext({
     baseURL,
-    permissions: ['camera'],
+    permissions: ['camera', 'microphone'],
     viewport: { width: 1280, height: 800 },
   });
   const signature = createHmac('sha256', requiredEnv('BETTER_AUTH_SECRET'))

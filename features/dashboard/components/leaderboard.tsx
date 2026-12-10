@@ -1,12 +1,9 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
-import { m } from 'motion/react';
-import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudyTimer } from '@/components/study-timer-provider';
 import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
 import { mergeSelfStudyTimer } from '@/lib/timer-sync';
-import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
 import ProfileModal, { type ProfileModalUser } from './profile-modal';
 import RoomLeaderboardCarousel, {
   type RoomTimerBoard,
@@ -52,7 +49,6 @@ export default function Leaderboard({
   boards: RoomTimerBoard[];
   currentUserId: string;
 }) {
-  const allowPanelDrag = useMediaQuery('(min-width: 1024px)');
   const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const boards = useLiveRoomBoards('dashboard', initialBoards);
   const [selected, setSelected] = useState<ProfileModalUser | null>(null);
@@ -77,24 +73,13 @@ export default function Leaderboard({
   return (
     <>
       <div className="flex h-full min-h-0 w-full min-w-0 max-w-[100vw] items-stretch justify-start pl-0.5 pr-0 pt-1 pb-2">
-        <m.div
-          className={
-            (allowPanelDrag ? 'app-cursor-drag ' : '') +
-            'relative h-full min-h-0 w-full min-w-0 max-w-full border border-black/[0.035] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]'
-          }
+        <div
+          className="relative h-full min-h-0 w-full min-w-0 max-w-full border border-black/[0.035] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]"
           style={{
             borderRadius: `${LB_OUTER}px`,
             padding: `${LB_GAP}px`,
             boxShadow: LB_SHADOW,
           }}
-          whileHover={allowPanelDrag ? { y: -1, scale: 1.002 } : undefined}
-          drag={allowPanelDrag}
-          dragConstraints={
-            allowPanelDrag ? { top: -4, left: -4, right: 4, bottom: 4 } : false
-          }
-          dragElastic={allowPanelDrag ? 0.08 : 0}
-          dragTransition={allowPanelDrag ? SPRING_DRAG_RELEASE : undefined}
-          transition={SPRING_HOVER}
         >
           <div
             className="relative flex h-full w-full flex-col overflow-hidden border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.62)] dark:border-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]"
@@ -117,7 +102,7 @@ export default function Leaderboard({
               )}
             </div>
           </div>
-        </m.div>
+        </div>
       </div>
 
       {selected && (

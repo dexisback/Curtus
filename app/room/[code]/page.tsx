@@ -81,6 +81,7 @@ export default async function RoomPage({ params }: RoomPageProps) {
         role,
         online: false,
         camera: false,
+        mic: false,
         todaySeconds: studyStates.get(user.id)?.todaySeconds ?? 0,
         studyingSince: studyStates.get(user.id)?.studyingSince ?? null,
       }))}

@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { m } from 'motion/react';
 import { CheckSquare2 } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
-import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
 
 const HOUR_WIDTH = 96;
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6 AM – 11 PM
@@ -130,8 +129,8 @@ export default function TodoComponent({
 
   return (
     <div className="h-full min-h-0 w-full min-w-0 pt-0.5 pb-2.5">
-      <m.div
-        className="app-cursor-drag flex h-full w-full items-stretch overflow-hidden border border-black/[0.045] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]"
+      <div
+        className="flex h-full w-full items-stretch overflow-hidden border border-black/[0.045] bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.045]"
         style={{
           borderRadius: 16,
           boxShadow: [
@@ -140,12 +139,6 @@ export default function TodoComponent({
             '3px 8px 20px rgba(17,24,39,0.06)',
           ].join(','),
         }}
-        whileHover={{ y: -1 }}
-        drag
-        dragConstraints={{ top: -4, left: -4, right: 4, bottom: 4 }}
-        dragElastic={0.08}
-        dragTransition={SPRING_DRAG_RELEASE}
-        transition={SPRING_HOVER}
       >
         <div
           className="shrink-0 w-[88px] flex flex-col items-center justify-center gap-0.5 border-r border-border/60 px-3"
@@ -233,7 +226,7 @@ export default function TodoComponent({
                   nowHour >= startHour + startMin / 60 &&
                   nowHour <= endHour + endMin / 60;
                 return (
-                  <m.div
+                  <div
                     key={task.id}
                     className="absolute top-1/2 -translate-y-1/2 pointer-events-auto"
                     style={{
@@ -241,13 +234,6 @@ export default function TodoComponent({
                       width: width - 6,
                       marginLeft: 3,
                       height: '52%',
-                    }}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      delay: i * 0.06,
-                      duration: 0.22,
-                      ease: [0, 0, 0.58, 1],
                     }}
                   >
                     <m.button
@@ -338,7 +324,7 @@ export default function TodoComponent({
                             : '• Upcoming'}
                       </span>
                     </m.button>
-                  </m.div>
+                  </div>
                 );
               })}
             </div>
@@ -358,7 +344,7 @@ export default function TodoComponent({
             )}
           </div>
         </div>
-      </m.div>
+      </div>
     </div>
   );
 }

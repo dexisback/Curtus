@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { m, AnimatePresence } from 'motion/react';
+import { EXIT, QUICK } from '@/lib/ui-motion';
 import {
   UserCircle,
   SlidersHorizontal,
@@ -87,7 +88,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
           play(next ? 'modalOpen' : 'modalClose');
           setIsOpen(next);
         }}
-        whileTap={{ scale: 0.92 }}
+        whileTap={{ scale: 0.95 }}
         className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center
           hover:bg-accent transition-colors duration-150 cursor-pointer
           border border-border/40 shadow-[0_1px_2px_rgba(17,24,39,0.04)] overflow-hidden"
@@ -103,29 +104,17 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
       <AnimatePresence>
         {isOpen && (
           <m.div
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{
-              opacity: 0,
-              y: -4,
-              scale: 0.97,
-              transition: { duration: 0.15, ease: [0.42, 0, 1, 1] },
-            }}
-            transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
-            className="absolute right-0 mt-1.5 w-[168px] rounded-xl bg-popover border border-border/60
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
+            className="absolute right-0 mt-1.5 w-[168px] origin-top-right rounded-xl bg-popover border border-border/60
               shadow-[0_1px_2px_rgba(17,24,39,0.05),0_4px_12px_rgba(17,24,39,0.06),0_12px_28px_rgba(17,24,39,0.05)]
               p-1"
           >
-            {menuItems.map((item, i) => (
+            {menuItems.map((item) => (
               <m.button
                 key={item.label}
-                initial={{ opacity: 0, y: -3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.18,
-                  ease: [0, 0, 0.58, 1],
-                  delay: i * 0.03,
-                }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => {
                   play('tap');

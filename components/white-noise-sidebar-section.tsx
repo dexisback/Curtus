@@ -16,7 +16,7 @@ import {
   DEVELOPER_LIKES_AMBIENT,
   type WhiteNoiseToneId,
 } from '@/lib/ambient-sounds';
-import { DURATION, EASE_OUT_SMOOTH } from '@/lib/ui-motion';
+import { EXIT, QUICK } from '@/lib/ui-motion';
 
 const TONES: Array<{ id: WhiteNoiseToneId; label: string }> = [
   { id: 'beach', label: 'Soothing Waves' },
@@ -130,17 +130,11 @@ export default function WhiteNoiseSidebarSection() {
             key="expanded"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: DURATION.medium, ease: EASE_OUT_SMOOTH }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
             className="overflow-hidden"
           >
-            <m.div
-              className="overflow-hidden"
-              initial={{ scaleY: 0.96, transformOrigin: 'top' }}
-              animate={{ scaleY: 1 }}
-              exit={{ scaleY: 0.96 }}
-              transition={{ duration: DURATION.medium, ease: EASE_OUT_SMOOTH }}
-            >
+            <div className="overflow-hidden">
               <div className="pt-2">
                 {!ready && (
                   <p className="mb-2 text-[10px] text-muted-foreground">
@@ -190,7 +184,7 @@ export default function WhiteNoiseSidebarSection() {
                   <p className="mt-2 text-[10px] text-destructive">{error}</p>
                 ) : null}
               </div>
-            </m.div>
+            </div>
           </m.div>
         ) : null}
       </AnimatePresence>

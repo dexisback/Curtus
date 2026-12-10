@@ -6,7 +6,7 @@ import { AnimatePresence, m } from 'motion/react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
 import { X } from 'lucide-react';
 import { renderCroppedAvatarDataUrl } from '@/lib/avatar-crop';
-import { DURATION, EASE_OUT_SMOOTH, SPRING_SNAP } from '@/lib/ui-motion';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 
 type Props = {
   open: boolean;
@@ -82,16 +82,13 @@ export default function AvatarCropModal({
           className="fixed inset-0 z-[130] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: DURATION.fast, ease: EASE_OUT_SMOOTH }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+          transition={QUICK}
           onClick={(e) => {
             if (e.target === e.currentTarget && !busy) onClose();
           }}
         >
-          <m.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+          <div
             className="absolute inset-0 bg-background/50 backdrop-blur-sm"
             aria-hidden
           />
@@ -99,10 +96,10 @@ export default function AvatarCropModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="avatar-crop-title"
-            initial={{ y: 10, opacity: 0, scale: 0.985 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 6, opacity: 0, scale: 0.985 }}
-            transition={SPRING_SNAP}
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+            transition={ENTER}
             className="shadow-float relative z-10 my-auto max-h-[min(92dvh,calc(100dvh-2.5rem))] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-2xl border border-border/40 bg-card/97 ring-1 ring-inset ring-black/[0.035] sm:my-0 dark:border-border/50 dark:bg-card/94 dark:ring-white/[0.065]
               dark:shadow-[0_2px_6px_rgb(0_0_0/0.28),0_24px_56px_rgb(0_0_0/0.34),inset_0_1px_0_rgb(255_255_255/0.05)]"
             onClick={(e) => e.stopPropagation()}

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 
 import SocketPrewarm from '@/components/socket-prewarm';
@@ -21,6 +21,13 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Curtus',
   description: 'Study rooms, shared focus, and accountability.',
+};
+
+// cover: the page reaches the screen edges, so env(safe-area-inset-*) has values
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default async function RootLayout({

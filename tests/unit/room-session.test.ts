@@ -17,6 +17,7 @@ const member = (id: string, patch: Partial<RoomMember> = {}): RoomMember => ({
   role: 'MEMBER',
   online: true,
   camera: false,
+  mic: false,
   todaySeconds: 0,
   studyingSince: null,
   ...patch,
@@ -82,6 +83,23 @@ describe('room session', () => {
       online: false,
     });
     expect(session.members[0]).toMatchObject({ online: false, camera: false });
+  });
+
+  it('tracks the microphone and clears it when someone goes offline', () => {
+    let session = roomSessionReducer(live(), {
+      type: 'presence:mic',
+      roomId: 'r1',
+      userId: 'me',
+      mic: true,
+    });
+    expect(session.members[0]).toMatchObject({ mic: true });
+    session = roomSessionReducer(session, {
+      type: 'presence:online',
+      roomId: 'r1',
+      userId: 'me',
+      online: false,
+    });
+    expect(session.members[0]).toMatchObject({ online: false, mic: false });
   });
 
   it('applies timer changes and removals', () => {

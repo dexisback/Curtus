@@ -54,7 +54,7 @@ const roomSchema = z.object({ roomId: id });
 const watchSchema = z.object({
   roomIds: z.array(id).max(MAX_WATCHED_ROOMS),
 });
-const cameraSchema = z.object({ roomId: id, on: z.boolean() });
+const mediaSchema = z.object({ roomId: id, on: z.boolean() });
 const chatSchema = z.object({
   roomId: id,
   content: z.string().trim().min(1).max(1_000),
@@ -80,17 +80,28 @@ export function registerSocketEvents(
 ) {
   const presence = new Presence();
 
-  function announceCameraOff(roomId: string, userId: string) {
-    io.to(audience(roomId)).emit('presence:camera', {
-      roomId,
-      userId,
-      camera: false,
-    });
+  /** Turns off whatever camera and microphone the ending session had on. */
+  function announceMediaOff(userId: string, session: Participation) {
+    const { roomId } = session;
+    if (session.camera) {
+      io.to(audience(roomId)).emit('presence:camera', {
+        roomId,
+        userId,
+        camera: false,
+      });
+    }
+    if (session.mic) {
+      io.to(audience(roomId)).emit('presence:mic', {
+        roomId,
+        userId,
+        mic: false,
+      });
+    }
   }
 
   function announceOffline(userId: string, session: Participation) {
     const { roomId } = session;
-    if (session.camera) announceCameraOff(roomId, userId);
+    announceMediaOff(userId, session);
     io.to(audience(roomId)).emit('presence:online', {
       roomId,
       userId,
@@ -174,7 +185,7 @@ export function registerSocketEvents(
             });
           }
           if (replaced.roomId !== roomId) announceOffline(userId, replaced);
-          else if (replaced.camera) announceCameraOff(roomId, userId);
+          else announceMediaOff(userId, replaced);
         }
 
         await socket.join(roomChannel(roomId));
@@ -202,7 +213,7 @@ export function registerSocketEvents(
       return { ok: true };
     });
 
-    handle('camera:set', cameraSchema, async ({ roomId, on }) => {
+    handle('camera:set', mediaSchema, async ({ roomId, on }) => {
       const result = presence.setCamera(
         userId,
         socket.id,
@@ -216,6 +227,13 @@ export function registerSocketEvents(
         userId,
         camera: on,
       });
+      return { ok: true };
+    });
+
+    handle('mic:set', mediaSchema, async ({ roomId, on }) => {
+      const result = presence.setMic(userId, socket.id, roomId, on);
+      if (result !== 'ok') return fail(result);
+      io.to(audience(roomId)).emit('presence:mic', { roomId, userId, mic: on });
       return { ok: true };
     });
 
@@ -365,4 +383,4 @@ export function registerSocketEvents(
   return { presence, apply };
 }
 
-// — events.ts: Socket.IO handlers — room presence, camera slots, chat, and events pushed by the web app.
+// — events.ts: Socket.IO handlers — room presence, camera slots, microphones, chat, and events pushed by the web app.

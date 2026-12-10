@@ -35,4 +35,27 @@ describe('server presence', () => {
     expect(presence.setCamera('b', 's2', 'r1', true, 1)).toBe('ok');
     expect(presence.setCamera('b', 'stale', 'r1', true, 1)).toBe('not_in_room');
   });
+
+  it('tracks microphones without a cap', () => {
+    const presence = new Presence();
+    for (const user of ['a', 'b', 'c', 'd', 'e']) {
+      presence.join(user, 'r1', `s-${user}`);
+      expect(presence.room('r1').mics).not.toContain(user);
+      expect(presence.setMic(user, `s-${user}`, 'r1', true)).toBe('ok');
+    }
+    expect(presence.room('r1').mics.size).toBe(5);
+
+    expect(presence.setMic('a', 's-a', 'r1', false)).toBe('ok');
+    expect(presence.room('r1').mics).not.toContain('a');
+    expect(presence.setMic('b', 'stale', 'r1', true)).toBe('not_in_room');
+    expect(presence.setMic('b', 's-b', 'r2', true)).toBe('not_in_room');
+  });
+
+  it('starts every new session with the microphone off', () => {
+    const presence = new Presence();
+    presence.join('a', 'r1', 's1');
+    presence.setMic('a', 's1', 'r1', true);
+    presence.join('a', 'r1', 's2');
+    expect(presence.room('r1').mics).not.toContain('a');
+  });
 });

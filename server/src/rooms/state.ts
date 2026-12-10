@@ -50,7 +50,7 @@ async function toRoomMembers(
   presence: Presence,
 ): Promise<RoomMember[]> {
   const states = await getStudyStates(rows.map((row) => row.user.id));
-  const { online, cameras } = presence.room(roomId);
+  const { online, cameras, mics } = presence.room(roomId);
   return rows.map(({ role, user }) => ({
     id: user.id,
     name: user.name ?? 'Unknown',
@@ -58,6 +58,7 @@ async function toRoomMembers(
     role,
     online: online.has(user.id),
     camera: cameras.has(user.id),
+    mic: mics.has(user.id),
     todaySeconds: states.get(user.id)?.todaySeconds ?? 0,
     studyingSince: states.get(user.id)?.studyingSince ?? null,
   }));

@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
-import { ChevronDown, DoorOpen, LogOut, Video, VideoOff } from 'lucide-react';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
+import {
+  ChevronDown,
+  DoorOpen,
+  LogOut,
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+} from 'lucide-react';
 import { useStudyTimer } from '@/components/study-timer-provider';
 import { formatClock } from '@/lib/study-time-format';
 import { computeSelfTimerTotalSeconds } from '@/lib/timer-sync';
@@ -14,7 +23,8 @@ const ITEM =
 
 /** Navbar reminder that you're still in a room, from any page. */
 export default function ActiveRoomPill() {
-  const { room, status, cameraOn, toggleCamera, exit } = useActiveRoom();
+  const { room, status, cameraOn, toggleCamera, micOn, toggleMic, exit } =
+    useActiveRoom();
   const timer = useStudyTimer();
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -59,8 +69,8 @@ export default function ActiveRoomPill() {
           ref={ref}
           initial={{ opacity: 0, y: offset }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: offset }}
-          transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}
+          exit={{ opacity: 0, y: offset, transition: EXIT }}
+          transition={ENTER}
           className="relative flex min-w-0 items-center rounded-xl bg-muted/40"
           data-testid="active-room-pill"
         >
@@ -82,6 +92,14 @@ export default function ActiveRoomPill() {
                 aria-label="Camera on"
               />
             ) : null}
+            {micOn ? (
+              <Mic
+                size={12}
+                strokeWidth={2}
+                className="shrink-0 text-muted-foreground"
+                aria-label="Microphone on"
+              />
+            ) : null}
           </Link>
           <button
             type="button"
@@ -96,11 +114,11 @@ export default function ActiveRoomPill() {
           <AnimatePresence>
             {open ? (
               <m.div
-                initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                initial={{ opacity: 0, y: -4, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                transition={{ duration: 0.16 }}
-                className="shadow-float absolute right-0 top-full z-[150] mt-1.5 w-48 rounded-xl border border-border/60 bg-popover p-1"
+                exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+                transition={QUICK}
+                className="shadow-float absolute right-0 top-full z-[150] mt-1.5 w-48 origin-top-right rounded-xl border border-border/60 bg-popover p-1"
               >
                 <p className="truncate px-2.5 py-1.5 text-[11px] font-semibold text-foreground">
                   {room.name}
@@ -124,6 +142,19 @@ export default function ActiveRoomPill() {
                   >
                     <VideoOff size={14} strokeWidth={1.6} />
                     Turn camera off
+                  </button>
+                ) : null}
+                {micOn ? (
+                  <button
+                    type="button"
+                    className={ITEM}
+                    onClick={() => {
+                      setOpen(false);
+                      toggleMic();
+                    }}
+                  >
+                    <MicOff size={14} strokeWidth={1.6} />
+                    Turn microphone off
                   </button>
                 ) : null}
                 <button

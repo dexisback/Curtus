@@ -21,6 +21,8 @@ const ThemeContext = createContext<{
 } | null>(null);
 
 const STORAGE = 'svm-theme';
+/** --background in each theme, for the phone's browser bar. */
+const BAR_COLOR: Record<Theme, string> = { light: '#f5f2ed', dark: '#131823' };
 
 function readInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
@@ -33,6 +35,14 @@ function readInitialTheme(): Theme {
 function applyDom(theme: Theme) {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', theme === 'dark');
+  // set here, not per OS scheme, because the theme is chosen in the app
+  let bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!bar) {
+    bar = document.createElement('meta');
+    bar.name = 'theme-color';
+    document.head.appendChild(bar);
+  }
+  bar.content = BAR_COLOR[theme];
   try {
     localStorage.setItem(STORAGE, theme);
   } catch {}

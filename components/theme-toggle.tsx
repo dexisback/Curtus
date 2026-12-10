@@ -1,12 +1,10 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { m } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 import { useTheme } from '@/components/theme-provider';
-
-const EASE_IN: readonly [number, number, number, number] = [0.42, 0, 1, 1];
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -89,41 +87,13 @@ export default function ThemeToggle({
       }
       aria-label={ariaLabel ?? (isDark ? 'Light mode' : 'Dark mode')}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <span className="absolute flex items-center justify-center">
         {isDark ? (
-          <m.span
-            key="moon"
-            className="absolute flex items-center justify-center"
-            initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-            exit={{
-              opacity: 0,
-              scale: 0.25,
-              filter: 'blur(4px)',
-              transition: { duration: 0.16, ease: EASE_IN },
-            }}
-            transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
-          >
-            <Moon size={15} strokeWidth={1.7} className="text-foreground/90" />
-          </m.span>
+          <Moon size={15} strokeWidth={1.7} className="text-foreground/90" />
         ) : (
-          <m.span
-            key="sun"
-            className="absolute flex items-center justify-center"
-            initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-            exit={{
-              opacity: 0,
-              scale: 0.25,
-              filter: 'blur(4px)',
-              transition: { duration: 0.16, ease: EASE_IN },
-            }}
-            transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
-          >
-            <Sun size={15} strokeWidth={1.7} className="text-foreground/90" />
-          </m.span>
+          <Sun size={15} strokeWidth={1.7} className="text-foreground/90" />
         )}
-      </AnimatePresence>
+      </span>
     </m.button>
   );
 }
