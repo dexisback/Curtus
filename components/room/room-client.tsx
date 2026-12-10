@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AnimatePresence, m } from 'motion/react';
+import { m } from 'motion/react';
 import {
   ArrowLeft,
   Link2,
   LogOut,
   Mic,
+  MicOff,
   Video,
   VideoOff,
   X,
@@ -18,6 +19,7 @@ import { useStudyTimer } from '@/components/study-timer-provider';
 import { useSound } from '@/components/sound-provider';
 import { initialsFromName } from '@/lib/initials';
 import { mergeSelfStudyTimer } from '@/lib/timer-sync';
+import { QUICK } from '@/lib/ui-motion';
 import type { RoomMember } from '@/shared/realtime-protocol';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 import RoomLeaderboardCarousel, {
@@ -100,6 +102,7 @@ export default function RoomClient({
         startedAtIso: member.studyingSince ?? new Date(0).toISOString(),
         todaySeconds: member.todaySeconds,
         online: member.online,
+        mic: member.mic,
       })),
     }),
     [roomId, name, code, members],
@@ -130,6 +133,11 @@ export default function RoomClient({
   const toggleCamera = () => {
     play('tap');
     session.toggleCamera();
+  };
+
+  const toggleMic = () => {
+    play('tap');
+    session.toggleMic();
   };
 
   function copyInviteLink() {
@@ -263,128 +271,139 @@ export default function RoomClient({
                 </button>
               </div>
             ) : null}
-            <AnimatePresence mode="wait" initial={false}>
-              {focused ? (
-                <m.div
-                  key="focused-video"
-                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.98, y: 6 }}
-                  transition={{ duration: 0.22, ease: [0, 0, 0.58, 1] }}
-                  className="relative flex h-full min-h-[18rem] flex-col overflow-hidden rounded-[10px] border border-border/50 bg-[#161925] md:min-h-0"
+            {focused ? (
+              <m.div
+                key="focused-video"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={QUICK}
+                className="relative flex h-full min-h-[18rem] flex-col overflow-hidden rounded-[10px] border border-border/50 bg-[#161925] md:min-h-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => setFocusedId(null)}
+                  className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-foreground backdrop-blur-sm transition-colors hover:bg-background"
+                  aria-label="Close focused preview"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setFocusedId(null)}
-                    className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-foreground backdrop-blur-sm transition-colors hover:bg-background"
-                    aria-label="Close focused preview"
-                  >
-                    <X size={14} />
-                  </button>
-                  <div className="flex min-h-0 flex-1 items-center justify-center">
-                    {focusedVideo?.state === 'live' ? (
-                      <div className="h-full w-full bg-[#161925] p-2">
-                        <VideoTrackView
-                          track={focusedVideo.track}
-                          className="h-full w-full rounded-[8px] bg-neutral-950 object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center gap-3 py-10 text-center">
-                        <AvatarWithFallback
-                          name={focused.name}
-                          src={focused.image}
-                          initials={focused.initials}
-                          className="h-20 w-20 rounded-full [outline:1px_solid_rgba(255,255,255,0.16)]"
-                          fallbackClassName="rounded-full bg-white/10 text-[22px] font-semibold text-white"
-                        />
-                        <p className="text-[12px] text-white/80">
-                          {focusedVideo?.state === 'connecting'
-                            ? 'Connecting video…'
-                            : focusedVideo?.state === 'error'
-                              ? 'Video failed to load.'
-                              : focused.id === currentUserId &&
-                                  session.cameraError
-                                ? session.cameraError
-                                : `${focused.name} has video off.`}
-                        </p>
-                        {focusedVideo?.state === 'error' ? (
-                          <button
-                            type="button"
-                            onClick={media.retry}
-                            className="rounded-md bg-white/15 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/25"
-                          >
-                            Retry
-                          </button>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
+                  <X size={14} />
+                </button>
+                <div className="flex min-h-0 flex-1 items-center justify-center">
+                  {focusedVideo?.state === 'live' ? (
+                    <div className="h-full w-full bg-[#161925] p-2">
+                      <VideoTrackView
+                        track={focusedVideo.track}
+                        className="h-full w-full rounded-[8px] bg-neutral-950 object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-3 py-10 text-center">
+                      <AvatarWithFallback
+                        name={focused.name}
+                        src={focused.image}
+                        initials={focused.initials}
+                        className="h-20 w-20 rounded-full [outline:1px_solid_rgba(255,255,255,0.16)]"
+                        fallbackClassName="rounded-full bg-white/10 text-[22px] font-semibold text-white"
+                      />
+                      <p className="text-[12px] text-white/80">
+                        {focusedVideo?.state === 'connecting'
+                          ? 'Connecting video…'
+                          : focusedVideo?.state === 'error'
+                            ? 'Video failed to load.'
+                            : focused.id === currentUserId &&
+                                session.cameraError
+                              ? session.cameraError
+                              : `${focused.name} has video off.`}
+                      </p>
+                      {focusedVideo?.state === 'error' ? (
+                        <button
+                          type="button"
+                          onClick={media.retry}
+                          className="rounded-md bg-white/15 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/25"
+                        >
+                          Retry
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+                {focused.id === currentUserId && (
                   <div className="pointer-events-none absolute bottom-3 left-0 right-0 flex justify-center">
                     <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-[#161925]/65 px-2 py-1.5 text-white/90 backdrop-blur-md">
-                      <button
+                      <m.button
                         type="button"
-                        disabled
-                        title="Room sessions are video-only; microphone is not used."
-                        className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-full bg-white/10 text-white/50"
-                        aria-label="Microphone unavailable"
+                        whileTap={{ scale: 0.95 }}
+                        disabled={session.cameraStarting}
+                        onClick={toggleCamera}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:opacity-50"
+                        aria-label={
+                          session.cameraOn
+                            ? 'Turn camera off'
+                            : 'Turn camera on'
+                        }
                       >
-                        <Mic size={16} strokeWidth={1.75} />
-                      </button>
-                      {focused.id === currentUserId && (
-                        <m.button
-                          type="button"
-                          whileTap={{ scale: 0.94 }}
-                          disabled={session.cameraStarting}
-                          onClick={toggleCamera}
-                          className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:opacity-50"
-                          aria-label={
-                            session.cameraOn
-                              ? 'Turn camera off'
-                              : 'Turn camera on'
-                          }
-                        >
-                          {session.cameraStarting ? (
-                            <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
-                          ) : session.cameraOn ? (
-                            <Video size={16} strokeWidth={1.85} />
-                          ) : (
-                            <VideoOff size={16} strokeWidth={1.85} />
-                          )}
-                        </m.button>
-                      )}
+                        {session.cameraStarting ? (
+                          <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
+                        ) : session.cameraOn ? (
+                          <Video size={16} strokeWidth={1.85} />
+                        ) : (
+                          <VideoOff size={16} strokeWidth={1.85} />
+                        )}
+                      </m.button>
+                      <m.button
+                        type="button"
+                        whileTap={{ scale: 0.95 }}
+                        disabled={session.micStarting}
+                        onClick={toggleMic}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:opacity-50"
+                        aria-label={
+                          session.micOn
+                            ? 'Turn microphone off'
+                            : 'Turn microphone on'
+                        }
+                      >
+                        {session.micStarting ? (
+                          <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
+                        ) : session.micOn ? (
+                          <Mic size={16} strokeWidth={1.85} />
+                        ) : (
+                          <MicOff size={16} strokeWidth={1.85} />
+                        )}
+                      </m.button>
                     </div>
                   </div>
-                </m.div>
-              ) : (
-                <m.div
-                  key="leaderboard-grid"
-                  initial={{ opacity: 0, scale: 0.98, y: 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.98, y: 6 }}
-                  transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
-                  className="min-h-0 flex-1"
-                >
-                  <RoomLeaderboardCarousel
-                    boards={[displayBoard]}
-                    onMemberClick={(member) => setFocusedId(member.id)}
-                    videoForMember={videoForMember}
-                    onRetryVideo={media.retry}
-                    currentUserId={currentUserId}
-                    selfCamera={
-                      status === 'live'
-                        ? {
-                            on: session.cameraOn,
-                            starting: session.cameraStarting,
-                            error: session.cameraError,
-                            onToggle: toggleCamera,
-                          }
-                        : undefined
-                    }
-                  />
-                </m.div>
-              )}
-            </AnimatePresence>
+                )}
+              </m.div>
+            ) : (
+              <div key="leaderboard-grid" className="min-h-0 flex-1">
+                <RoomLeaderboardCarousel
+                  boards={[displayBoard]}
+                  onMemberClick={(member) => setFocusedId(member.id)}
+                  videoForMember={videoForMember}
+                  onRetryVideo={media.retry}
+                  currentUserId={currentUserId}
+                  selfCamera={
+                    status === 'live'
+                      ? {
+                          on: session.cameraOn,
+                          starting: session.cameraStarting,
+                          error: session.cameraError,
+                          onToggle: toggleCamera,
+                        }
+                      : undefined
+                  }
+                  selfMic={
+                    status === 'live'
+                      ? {
+                          on: session.micOn,
+                          starting: session.micStarting,
+                          error: session.micError,
+                          onToggle: toggleMic,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            )}
           </div>
         </div>
 

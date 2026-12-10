@@ -2,6 +2,7 @@ export type Participation = {
   roomId: string;
   socketId: string;
   camera: boolean;
+  mic: boolean;
 };
 
 export type CameraResult = 'ok' | 'not_in_room' | 'camera_full';
@@ -23,7 +24,7 @@ export class Presence {
     if (previous?.socketId === socketId && previous.roomId === roomId) {
       return null;
     }
-    this.byUser.set(userId, { roomId, socketId, camera: false });
+    this.byUser.set(userId, { roomId, socketId, camera: false, mic: false });
     return previous;
   }
 
@@ -67,15 +68,35 @@ export class Presence {
     return 'ok';
   }
 
-  room(roomId: string): { online: Set<string>; cameras: Set<string> } {
+  setMic(
+    userId: string,
+    socketId: string,
+    roomId: string,
+    on: boolean,
+  ): 'ok' | 'not_in_room' {
+    const current = this.get(userId);
+    if (current?.socketId !== socketId || current.roomId !== roomId) {
+      return 'not_in_room';
+    }
+    current.mic = on;
+    return 'ok';
+  }
+
+  room(roomId: string): {
+    online: Set<string>;
+    cameras: Set<string>;
+    mics: Set<string>;
+  } {
     const online = new Set<string>();
     const cameras = new Set<string>();
+    const mics = new Set<string>();
     for (const [userId, session] of this.byUser) {
       if (session.roomId !== roomId) continue;
       online.add(userId);
       if (session.camera) cameras.add(userId);
+      if (session.mic) mics.add(userId);
     }
-    return { online, cameras };
+    return { online, cameras, mics };
   }
 
   activeRoomCount(): number {

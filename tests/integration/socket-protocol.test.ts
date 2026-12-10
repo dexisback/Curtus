@@ -280,6 +280,77 @@ describe('camera slots', () => {
   });
 });
 
+describe('microphone', () => {
+  const mic = (socket: Socket, on: boolean) =>
+    ask(socket, 'mic:set', { roomId: 'room-1', on });
+
+  it('has no cap and shows up in presence and snapshots', async () => {
+    const a = await client('a');
+    const b = await client('b');
+    await join(a);
+    await join(b);
+    const seenByB = record(b);
+
+    // cameraLimit is 1 here; microphones are not limited by it
+    await expect(mic(a, true)).resolves.toEqual({ ok: true });
+    await expect(mic(b, true)).resolves.toEqual({ ok: true });
+    await vi.waitFor(() =>
+      expect(named(seenByB, 'presence:mic')).toContainEqual({
+        roomId: 'room-1',
+        userId: 'a',
+        mic: true,
+      }),
+    );
+
+    const reply = await join(b);
+    expect(reply.snapshot.members).toEqual([
+      expect.objectContaining({ id: 'a', mic: true }),
+      expect.objectContaining({ id: 'b', mic: true }),
+    ]);
+  });
+
+  it('reaches people watching the room from the dashboard', async () => {
+    const watcher = await client('b');
+    await ask(watcher, 'room:watch', { roomIds: ['room-1'] });
+    const seen = record(watcher);
+    const a = await client('a');
+    await join(a);
+
+    await mic(a, true);
+    await vi.waitFor(() =>
+      expect(named(seen, 'presence:mic')).toEqual([
+        { roomId: 'room-1', userId: 'a', mic: true },
+      ]),
+    );
+  });
+
+  it('turns off on disconnect', async () => {
+    const a = await client('a');
+    const b = await client('b');
+    await join(a);
+    await join(b);
+    await mic(a, true);
+    const seenByB = record(b);
+
+    a.disconnect();
+    await vi.waitFor(() =>
+      expect(named(seenByB, 'presence:mic').at(-1)).toEqual({
+        roomId: 'room-1',
+        userId: 'a',
+        mic: false,
+      }),
+    );
+  });
+
+  it('requires being in the room', async () => {
+    const a = await client('a');
+    await expect(mic(a, true)).resolves.toEqual({
+      ok: false,
+      error: 'not_in_room',
+    });
+  });
+});
+
 describe('chat', () => {
   const message = {
     roomId: 'room-1',

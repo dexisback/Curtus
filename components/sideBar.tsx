@@ -30,7 +30,7 @@ import { useServerUserSettings } from '@/components/server-user-settings';
 import { useMobileNav } from '@/components/mobile-nav-context';
 import { useSound } from '@/components/sound-provider';
 import WhiteNoiseSidebarSection from '@/components/white-noise-sidebar-section';
-import { DURATION, EASE_IN, EASE_OUT, SPRING_SNAP } from '@/lib/ui-motion';
+import { EASE_DRAWER, ENTER, EXIT, MOVE, QUICK } from '@/lib/ui-motion';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
@@ -48,27 +48,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
-const containerVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.036, delayChildren: 0.04 } },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, x: -8, filter: 'blur(3px)' },
-  visible: {
-    opacity: 1,
-    x: 0,
-    filter: 'blur(0px)',
-    transition: { duration: DURATION.medium, ease: EASE_OUT },
-  },
-};
-
-const itemExit = {
-  opacity: 0,
-  x: -6,
-  filter: 'blur(3px)',
-  transition: { duration: DURATION.fast, ease: EASE_IN },
-};
+const DRAWER_OPEN = { duration: 0.3, ease: EASE_DRAWER };
+const DRAWER_CLOSE = { duration: 0.2, ease: EASE_DRAWER };
 
 function CreateRoomModal({ onExited }: { onExited: () => void }) {
   const router = useRouter();
@@ -159,10 +140,8 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
           className="fixed inset-0 z-[210] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{
-            opacity: 0,
-            transition: { duration: DURATION.fast, ease: EASE_IN },
-          }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+          transition={QUICK}
           onClick={(e) => {
             if (e.target === e.currentTarget) requestClose();
           }}
@@ -180,15 +159,10 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
             aria-modal="true"
             aria-labelledby={titleId}
             className="relative z-10 my-auto w-full max-w-sm sm:my-0"
-            initial={{ opacity: 0, y: 8, scale: 0.98 }}
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{
-              opacity: 0,
-              y: 4,
-              scale: 0.985,
-              transition: { duration: DURATION.fast, ease: EASE_IN },
-            }}
-            transition={SPRING_SNAP}
+            exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+            transition={ENTER}
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -257,11 +231,7 @@ function CreateRoomModal({ onExited }: { onExited: () => void }) {
                     <m.span
                       className="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm"
                       animate={{ x: isPublic ? '1.25rem' : '0rem' }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 400,
-                        damping: 28,
-                      }}
+                      transition={QUICK}
                     />
                   </button>
                 </div>
@@ -440,10 +410,13 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
             title="Close"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
-            className="fixed inset-0 z-[132] bg-background/48 backdrop-blur-[5px]
-              dark:bg-background/52 lg:hidden"
+            exit={{
+              opacity: 0,
+              pointerEvents: 'none',
+              transition: DRAWER_CLOSE,
+            }}
+            transition={DRAWER_OPEN}
+            className="fixed inset-0 z-[139] bg-black/30 dark:bg-black/50 lg:hidden"
             onClick={closeMobileNav}
           />
         )}
@@ -457,13 +430,9 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
             ? { x: 0, width: isOpen ? '13rem' : '3.5rem' }
             : { x: mobileNavOpen ? 0 : '-100%', width: '13rem' }
         }
-        transition={
-          lgUp
-            ? { type: 'spring', stiffness: 380, damping: 32 }
-            : { type: 'spring', stiffness: 400, damping: 34 }
-        }
+        transition={lgUp ? MOVE : mobileNavOpen ? DRAWER_OPEN : DRAWER_CLOSE}
         className="fixed inset-y-0 left-0 z-[140] flex min-h-dvh w-[min(17rem,calc(100vw-2.75rem))]
-          shrink-0 flex-col overflow-hidden border-r border-border/35 bg-muted/50 bg-[image:var(--panel-texture-image)] bg-[length:340px_340px]
+          shrink-0 pl-[env(safe-area-inset-left,0px)] lg:pl-0 flex-col overflow-hidden border-r border-border/35 bg-card lg:bg-muted/50 lg:bg-[image:var(--panel-texture-image)] lg:bg-[length:340px_340px]
           shadow-[0_14px_40px_rgb(22_25_37/0.1),inset_-1px_0_0_rgba(255,255,255,0.52),inset_-10px_0_20px_-14px_rgba(22,25,37,0.05),inset_0_0_0_1px_rgba(22,25,37,0.02)]
           dark:border-border/50 dark:bg-[color:var(--panel-texture-bg)] dark:shadow-[0_16px_44px_rgb(0_0_0/0.38),inset_-1px_0_0_rgba(255,255,255,0.04),inset_-12px_0_24px_-12px_rgb(0_0_0/0.32)]
           lg:sticky lg:top-0 lg:self-start lg:inset-auto lg:z-auto lg:h-dvh lg:min-h-dvh lg:w-auto lg:max-h-dvh lg:shadow-[inset_-1px_0_0_rgba(255,255,255,0.52),inset_-10px_0_20px_-14px_rgba(22,25,37,0.05),inset_0_0_0_1px_rgba(22,25,37,0.02)]
@@ -484,138 +453,77 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                 : 'Close menu'
             }
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {lgUp ? (
-                isOpen ? (
-                  <m.span
-                    key="close"
-                    className="flex items-center justify-center"
-                    initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
-                    animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.25,
-                      filter: 'blur(4px)',
-                      transition: { duration: DURATION.fast, ease: EASE_IN },
-                    }}
-                    transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
-                  >
-                    <X size={16} strokeWidth={1.5} />
-                  </m.span>
-                ) : (
-                  <m.span
-                    key="menu"
-                    className="flex items-center justify-center"
-                    initial={{ opacity: 0, scale: 0.25, filter: 'blur(4px)' }}
-                    animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.25,
-                      filter: 'blur(4px)',
-                      transition: { duration: DURATION.fast, ease: EASE_IN },
-                    }}
-                    transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
-                  >
-                    <Menu size={16} strokeWidth={1.5} />
-                  </m.span>
-                )
-              ) : (
-                <span
-                  key="mobile-close"
-                  className="flex items-center justify-center"
-                >
-                  <X size={16} strokeWidth={1.5} />
-                </span>
-              )}
-            </AnimatePresence>
+            {lgUp && !isOpen ? (
+              <Menu size={16} strokeWidth={1.5} />
+            ) : (
+              <X size={16} strokeWidth={1.5} />
+            )}
           </m.button>
         )}
 
-        <AnimatePresence>
-          {revealNavLinks && (
-            <m.div
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={containerVariants}
-              className="flex flex-1 flex-col overflow-hidden px-2.5 pb-4"
-            >
-              <m.p
-                variants={itemVariants}
-                exit={itemExit}
-                className="mb-4 px-1.5 text-[12px] font-medium text-foreground/60"
-              >
-                Hi, {greetingName}
-              </m.p>
+        <div
+          inert={!revealNavLinks}
+          className={
+            'flex w-[13rem] flex-1 flex-col overflow-hidden px-2.5 pb-4 transition-opacity duration-100 ' +
+            (lgUp && !isOpen ? 'pointer-events-none opacity-0' : 'opacity-100')
+          }
+        >
+          <p className="mb-4 px-1.5 text-[12px] font-medium text-foreground/60">
+            Hi, {greetingName}
+          </p>
 
-              <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                {NAV_ITEMS.map((item) => {
-                  const active = isActive(item.href);
-                  return (
-                    <m.div
-                      key={item.label}
-                      variants={itemVariants}
-                      exit={itemExit}
-                      whileTap={{ scale: 0.97 }}
-                    >
-                      <Link
-                        href={item.href}
-                        onClick={() => {
-                          play('tap');
-                          if (!lgUp) closeMobileNav();
-                        }}
-                        className={
-                          'flex min-h-[42px] items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-2.5 py-[9px] ' +
-                          'text-[11.5px] font-medium transition-[background-color,color] duration-150 ' +
-                          (active
-                            ? 'bg-[color:color-mix(in_oklch,var(--color-cta)_14%,white)] text-foreground shadow-[inset_0_0_0_1px_rgba(199,154,122,0.28)] dark:text-[#161925] dark:shadow-[inset_0_0_0_1px_rgba(22,25,37,0.08)]'
-                            : 'text-foreground/70 hover:bg-accent/55 hover:text-foreground')
-                        }
-                      >
-                        <item.icon
-                          size={15}
-                          strokeWidth={1.6}
-                          className={
-                            active
-                              ? 'opacity-80 shrink-0'
-                              : 'opacity-55 shrink-0'
-                          }
-                        />
-                        {item.label}
-                      </Link>
-                    </m.div>
-                  );
-                })}
-              </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {NAV_ITEMS.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <div key={item.label}>
+                  <Link
+                    href={item.href}
+                    onClick={() => {
+                      play('tap');
+                      if (!lgUp) closeMobileNav();
+                    }}
+                    className={
+                      'flex min-h-[42px] items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-2.5 py-[9px] ' +
+                      'text-[11.5px] font-medium transition-[background-color,color] duration-150 ' +
+                      (active
+                        ? 'bg-[color:color-mix(in_oklch,var(--color-cta)_14%,white)] text-foreground shadow-[inset_0_0_0_1px_rgba(199,154,122,0.28)] dark:text-[#161925] dark:shadow-[inset_0_0_0_1px_rgba(22,25,37,0.08)]'
+                        : 'text-foreground/70 hover:bg-accent/55 hover:text-foreground')
+                    }
+                  >
+                    <item.icon
+                      size={15}
+                      strokeWidth={1.6}
+                      className={
+                        active ? 'opacity-80 shrink-0' : 'opacity-55 shrink-0'
+                      }
+                    />
+                    {item.label}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
 
-              <m.div
-                variants={itemVariants}
-                exit={itemExit}
-                className="mt-2 shrink-0"
-              >
-                <WhiteNoiseSidebarSection />
-              </m.div>
+          <div className="mt-2 shrink-0">
+            <WhiteNoiseSidebarSection />
+          </div>
 
-              <m.button
-                type="button"
-                variants={itemVariants}
-                exit={itemExit}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => {
-                  if (!lgUp) closeMobileNav();
-                  openCreate();
-                }}
-                className="app-cta-surface mt-2 flex h-11 min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cta/20
+          <m.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => {
+              if (!lgUp) closeMobileNav();
+              openCreate();
+            }}
+            className="app-cta-surface mt-2 flex h-11 min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cta/20
                   px-4 py-2.5 text-[11.5px] font-medium text-cta-foreground
                   whitespace-nowrap transition-transform duration-150"
-              >
-                <Plus size={13} strokeWidth={2} />
-                Create New
-              </m.button>
-            </m.div>
-          )}
-        </AnimatePresence>
+          >
+            <Plus size={13} strokeWidth={2} />
+            Create New
+          </m.button>
+        </div>
       </m.aside>
 
       {createMounted && (

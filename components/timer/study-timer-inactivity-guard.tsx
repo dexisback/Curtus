@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 import { useStudyTimer } from '@/components/study-timer-provider';
 
 const ONE_HOUR_SECONDS = 60 * 60;
@@ -156,14 +157,11 @@ export default function StudyTimerInactivityGuard({
           className="fixed inset-0 z-[160] flex items-end justify-center p-4 sm:items-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: [0, 0, 0.58, 1] }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+          transition={QUICK}
         >
-          <m.div
+          <div
             className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
             aria-hidden
           />
 
@@ -171,10 +169,10 @@ export default function StudyTimerInactivityGuard({
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-timer-guard-title"
-            initial={{ y: 10, opacity: 0, scale: 0.985 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 8, opacity: 0, scale: 0.985 }}
-            transition={{ type: 'spring', duration: 0.28, bounce: 0 }}
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+            transition={ENTER}
             className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-border/40 bg-card/96 shadow-[0_2px_8px_rgb(0_0_0/0.18),0_20px_50px_rgb(0_0_0/0.22)]"
             onClick={(e) => e.stopPropagation()}
           >

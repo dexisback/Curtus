@@ -325,115 +325,100 @@ export default function LeaderboardClient({
 
             {/* Rows */}
             <div className="relative flex-1 overflow-visible md:min-h-0 md:overflow-y-auto">
-              <AnimatePresence mode="wait">
-                <m.ol
-                  key={`${scope}:${roomId}:${period}`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
-                  transition={{ duration: 0.18 }}
-                  className="flex flex-col gap-0.5 px-2 py-2"
-                >
-                  {entries.length === 0 &&
-                    !isPending &&
-                    !(scope === 'global' && currentUserId) && (
-                      <li className="list-none px-2 py-4">
-                        <div className="app-empty-atmosphere app-empty-atmosphere--dense flex min-h-[11rem] items-center justify-center rounded-xl px-6 py-8">
-                          <p className="max-w-[16rem] text-center text-[11.5px] leading-relaxed text-muted-foreground">
-                            No data yet for this selection.
-                          </p>
-                        </div>
-                      </li>
-                    )}
-                  {entries.length === 0 &&
-                    !isPending &&
-                    scope === 'global' &&
-                    currentUserId && (
-                      <li className="list-none px-2 py-4">
-                        <div className="app-empty-atmosphere app-empty-atmosphere--dense flex min-h-[11rem] items-center justify-center rounded-xl px-6 py-8">
-                          <p className="max-w-[16rem] text-balance text-center text-[11.5px] leading-relaxed text-muted-foreground">
-                            {`Leaderboard empty. The only time you\u2019re gonna be at the top`}
-                          </p>
-                        </div>
-                      </li>
-                    )}
-                  {entries.map((entry, i) => {
-                    const isMe = entry.userId === currentUserId;
-                    const isTop3 = entry.rank <= 3;
-                    const rankColor = RANK_COLORS[entry.rank];
-                    const initials = getInitials(entry.name);
-                    return (
-                      <m.li
-                        key={entry.userId}
-                        initial={{ opacity: 0, x: -6 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{
-                          delay: i * 0.025,
-                          duration: 0.2,
-                          ease: [0, 0, 0.58, 1],
-                        }}
+              <ol
+                key={`${scope}:${roomId}:${period}`}
+                className="flex flex-col gap-0.5 px-2 py-2"
+              >
+                {entries.length === 0 &&
+                  !isPending &&
+                  !(scope === 'global' && currentUserId) && (
+                    <li className="list-none px-2 py-4">
+                      <div className="app-empty-atmosphere app-empty-atmosphere--dense flex min-h-[11rem] items-center justify-center rounded-xl px-6 py-8">
+                        <p className="max-w-[16rem] text-center text-[11.5px] leading-relaxed text-muted-foreground">
+                          No data yet for this selection.
+                        </p>
+                      </div>
+                    </li>
+                  )}
+                {entries.length === 0 &&
+                  !isPending &&
+                  scope === 'global' &&
+                  currentUserId && (
+                    <li className="list-none px-2 py-4">
+                      <div className="app-empty-atmosphere app-empty-atmosphere--dense flex min-h-[11rem] items-center justify-center rounded-xl px-6 py-8">
+                        <p className="max-w-[16rem] text-balance text-center text-[11.5px] leading-relaxed text-muted-foreground">
+                          {`Leaderboard empty. The only time you\u2019re gonna be at the top`}
+                        </p>
+                      </div>
+                    </li>
+                  )}
+                {entries.map((entry) => {
+                  const isMe = entry.userId === currentUserId;
+                  const isTop3 = entry.rank <= 3;
+                  const rankColor = RANK_COLORS[entry.rank];
+                  const initials = getInitials(entry.name);
+                  return (
+                    <li key={entry.userId}>
+                      <m.button
+                        type="button"
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => openProfile(entry)}
+                        className={
+                          'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left ' +
+                          'transition-[background-color] duration-150 ' +
+                          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring/50 ' +
+                          (isMe
+                            ? 'bg-accent/80 font-medium'
+                            : isTop3
+                              ? 'hover:bg-muted/50'
+                              : 'hover:bg-muted/50')
+                        }
+                        style={
+                          isTop3 && !isMe
+                            ? { background: `${rankColor}0d` }
+                            : {}
+                        }
                       >
-                        <m.button
-                          type="button"
-                          whileTap={{ scale: 0.99 }}
-                          onClick={() => openProfile(entry)}
-                          className={
-                            'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left ' +
-                            'transition-[background-color] duration-150 ' +
-                            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring/50 ' +
-                            (isMe
-                              ? 'bg-accent/80 font-medium'
-                              : isTop3
-                                ? 'hover:bg-muted/50'
-                                : 'hover:bg-muted/50')
-                          }
-                          style={
-                            isTop3 && !isMe
-                              ? { background: `${rankColor}0d` }
-                              : {}
-                          }
+                        <span
+                          className="w-5 shrink-0 text-right text-[11.5px] font-semibold tabular-nums"
+                          style={{ color: rankColor ?? 'oklch(0.62 0 0)' }}
                         >
-                          <span
-                            className="w-5 shrink-0 text-right text-[11.5px] font-semibold tabular-nums"
-                            style={{ color: rankColor ?? 'oklch(0.62 0 0)' }}
-                          >
-                            {entry.rank}
-                          </span>
+                          {entry.rank}
+                        </span>
 
-                          <AvatarWithFallback
-                            name={entry.name}
-                            src={
-                              isMe && currentUserImage
-                                ? currentUserImage
-                                : entry.image
-                            }
-                            initials={initials}
-                            className="h-7 w-7 shrink-0 rounded-full [outline:1px_solid_rgba(0,0,0,0.07)]"
-                            fallbackClassName="rounded-full text-[10px] font-semibold text-white"
-                            fallbackStyle={{
-                              background: isTop3
-                                ? rankColor
-                                : 'oklch(0.72 0.02 75)',
-                            }}
-                          />
+                        <AvatarWithFallback
+                          name={entry.name}
+                          src={
+                            isMe && currentUserImage
+                              ? currentUserImage
+                              : entry.image
+                          }
+                          initials={initials}
+                          className="h-7 w-7 shrink-0 rounded-full [outline:1px_solid_rgba(0,0,0,0.07)]"
+                          fallbackClassName="rounded-full text-[10px] font-semibold text-white"
+                          fallbackStyle={{
+                            background: isTop3
+                              ? rankColor
+                              : 'oklch(0.72 0.02 75)',
+                          }}
+                        />
 
-                          <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
-                            {isMe
-                              ? (entry.name ?? 'You') + ' (you)'
-                              : (entry.name ?? 'Unknown')}
-                          </span>
+                        <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+                          {isMe
+                            ? (entry.name ?? 'You') + ' (you)'
+                            : (entry.name ?? 'Unknown')}
+                        </span>
 
-                          <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                            {formatClock(
-                              isMe ? liveSelfSeconds : entry.totalSeconds,
-                            )}
-                          </span>
-                        </m.button>
-                      </m.li>
-                    );
-                  })}
-                </m.ol>
-              </AnimatePresence>
+                        <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
+                          {formatClock(
+                            isMe ? liveSelfSeconds : entry.totalSeconds,
+                          )}
+                        </span>
+                      </m.button>
+                    </li>
+                  );
+                })}
+              </ol>
 
               {isPending && (
                 <div className="absolute inset-x-0 top-0 flex items-center justify-center px-4 py-3">

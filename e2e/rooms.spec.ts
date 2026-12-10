@@ -32,6 +32,23 @@ async function expectPlayingVideo(page: Page, userId: string) {
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(first);
 }
 
+/** Someone's microphone is attached to a live, playing <audio> element. */
+async function expectPlayingAudio(page: Page, userId: string) {
+  const audio = page.locator(`audio[data-room-audio="${userId}"]`);
+  await expect(audio).toHaveCount(1, { timeout: 20_000 });
+  await expect
+    .poll(
+      () =>
+        audio.evaluate((el: HTMLAudioElement) => {
+          const stream = el.srcObject as MediaStream | null;
+          const track = stream?.getAudioTracks()[0];
+          return Boolean(track && track.readyState === 'live' && !el.paused);
+        }),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+}
+
 test.beforeAll(async ({ browser, baseURL }) => {
   host = await signedInUser(browser, baseURL!, 'Hana Host');
   friend = await signedInUser(browser, baseURL!, 'Farid Friend');
@@ -81,6 +98,67 @@ test('you see a camera even with your own camera off', async () => {
 
   await expectPlayingVideo(host.page, host.id);
   await expectPlayingVideo(friend.page, host.id);
+});
+
+test('you hear someone with your own microphone off', async () => {
+  test.skip(!process.env.LIVEKIT_URL, 'LiveKit is not configured');
+
+  const ownTile = tile(host.page, host.id);
+  await ownTile.getByRole('button', { name: 'Turn microphone on' }).click();
+
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'on');
+  await expectPlayingAudio(friend.page, host.id);
+
+  // the mic button sits right of the camera button
+  const labels = await ownTile
+    .locator('button[aria-label]')
+    .evaluateAll((buttons) =>
+      buttons.map((b) => b.getAttribute('aria-label') ?? ''),
+    );
+  const camera = labels.findIndex((l) => l.includes('camera'));
+  expect(camera).toBeGreaterThanOrEqual(0);
+  expect(labels[camera + 1]).toContain('microphone');
+});
+
+test('the microphone stays on across pages until you turn it off', async () => {
+  test.skip(!process.env.LIVEKIT_URL, 'LiveKit is not configured');
+
+  // in-app navigation; a full page load would bring the host back muted
+  await host.page.getByRole('link', { name: 'Back to rooms' }).click();
+  await host.page.getByRole('link', { name: 'Dashboard' }).first().click();
+  await expect(host.page).toHaveURL(/\/dashboard$/);
+  await expect(
+    pill(host.page).locator('[aria-label="Microphone on"]'),
+  ).toBeVisible();
+  await expectPlayingAudio(friend.page, host.id);
+
+  await pill(host.page).getByRole('button', { name: 'Room menu' }).click();
+  await host.page.getByRole('button', { name: 'Turn microphone off' }).click();
+
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'off');
+  await expect(
+    friend.page.locator(`audio[data-room-audio="${host.id}"]`),
+  ).toHaveCount(0);
+});
+
+test('a refresh brings you back with your microphone off', async () => {
+  test.skip(!process.env.LIVEKIT_URL, 'LiveKit is not configured');
+
+  await host.page.goto(`/room/${code}`);
+  await expect(status(host.page)).toHaveText('Live');
+  await tile(host.page, host.id)
+    .getByRole('button', { name: 'Turn microphone on' })
+    .click();
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'on');
+
+  await host.page.reload();
+  await expect(status(host.page)).toHaveText('Live');
+  await expect(
+    tile(host.page, host.id).getByRole('button', {
+      name: 'Turn microphone on',
+    }),
+  ).toBeVisible();
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'off');
 });
 
 test('the room stays on while you use the rest of the app', async () => {

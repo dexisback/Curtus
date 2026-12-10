@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 import { Pencil, X } from 'lucide-react';
 import AvatarCropModal, {
   MAX_AVATAR_SOURCE_BYTES,
@@ -157,7 +158,6 @@ export default function ProfileHeaderEditor({
         <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
-          whileHover={{ y: -1, scale: 1.01 }}
           onClick={() => {
             setDraftName(name);
             setDraftImage(image ?? '');
@@ -167,16 +167,7 @@ export default function ProfileHeaderEditor({
           className="group relative flex min-h-[5.2rem] min-w-[7.25rem] items-center justify-center rounded-xl px-5 text-muted-foreground hover:text-foreground"
           aria-label="Edit profile"
         >
-          <Pencil
-            size={17}
-            className="transition-transform duration-200 group-hover:-rotate-12 group-hover:translate-x-[1px]"
-          />
-          <m.span
-            className="pointer-events-none absolute bottom-5 h-[1.5px] w-7 rounded-full bg-current opacity-0"
-            initial={false}
-            whileHover={{ opacity: 1, scaleX: [0.3, 1] }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          />
+          <Pencil size={17} />
         </m.button>
       </div>
 
@@ -186,7 +177,8 @@ export default function ProfileHeaderEditor({
             className="fixed inset-0 z-[120] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
             onClick={(e) => {
               if (e.target === e.currentTarget && !busy) setOpen(false);
             }}
@@ -199,10 +191,10 @@ export default function ProfileHeaderEditor({
               }}
             />
             <m.div
-              initial={{ y: 8, opacity: 0, scale: 0.985 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 8, opacity: 0, scale: 0.985 }}
-              transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
+              initial={{ opacity: 0, y: 8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+              transition={ENTER}
               className="relative z-10 my-auto w-full max-w-md rounded-xl border border-border/60 bg-card p-4 sm:my-0
                 shadow-[0_1px_2px_rgba(17,24,39,0.06),0_18px_40px_rgba(17,24,39,0.12)]"
             >

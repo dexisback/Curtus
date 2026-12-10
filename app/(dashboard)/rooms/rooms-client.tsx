@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { m, AnimatePresence } from 'motion/react';
+import { EXIT, QUICK } from '@/lib/ui-motion';
 import {
   ArrowRight,
   ChevronDown,
@@ -47,27 +48,16 @@ function RoomCard({
   memberCount,
   hostName,
   role,
-  index,
 }: {
   name: string;
   code: string;
   memberCount: number;
   hostName?: string;
   role?: string;
-  index: number;
 }) {
   const router = useRouter();
   return (
-    <m.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        delay: index * 0.04,
-        duration: 0.22,
-        ease: [0, 0, 0.58, 1],
-      }}
-      className="group relative flex flex-col gap-3 rounded-lg border border-border/40 bg-card p-4 shadow-ambient-sm ring-1 ring-inset ring-black/[0.03] transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-ambient-md dark:ring-white/[0.045]"
-    >
+    <div className="group relative flex flex-col gap-3 rounded-lg border border-border/40 bg-card p-4 shadow-ambient-sm ring-1 ring-inset ring-black/[0.03] transition-shadow duration-150 hover:shadow-ambient-md dark:ring-white/[0.045]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[13px] font-semibold text-foreground">
@@ -106,7 +96,7 @@ function RoomCard({
           <ArrowRight size={11} strokeWidth={2} />
         </m.button>
       </div>
-    </m.div>
+    </div>
   );
 }
 
@@ -229,9 +219,14 @@ export default function RoomsClient({
                 {error && (
                   <m.p
                     role="alert"
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{
+                      opacity: 0,
+                      pointerEvents: 'none',
+                      transition: EXIT,
+                    }}
+                    transition={QUICK}
                     className="mt-2 text-[11px] text-destructive"
                   >
                     {error}
@@ -283,7 +278,7 @@ export default function RoomsClient({
                       </h2>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
-                      {myRooms.map((r, i) => (
+                      {myRooms.map((r) => (
                         <RoomCard
                           key={r.code}
                           code={r.code}
@@ -291,7 +286,6 @@ export default function RoomsClient({
                           memberCount={r.memberCount}
                           hostName={r.hostName}
                           role={r.role}
-                          index={i}
                         />
                       ))}
                     </div>
@@ -310,14 +304,13 @@ export default function RoomsClient({
                       </h2>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
-                      {publicRooms.slice(0, 4).map((r, i) => (
+                      {publicRooms.slice(0, 4).map((r) => (
                         <RoomCard
                           key={r.code}
                           code={r.code}
                           name={r.name}
                           memberCount={r.memberCount}
                           hostName={r.hostName}
-                          index={i + myRooms.length}
                         />
                       ))}
                     </div>

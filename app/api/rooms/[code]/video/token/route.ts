@@ -43,11 +43,11 @@ export const POST = withApi(async (_request: Request, { params }: Params) => {
     room: videoRoomName(room.id),
     canSubscribe: true,
     canPublish: true,
-    canPublishSources: [TrackSource.CAMERA], // study rooms have no audio
+    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE],
     canPublishData: false,
   });
 
   return NextResponse.json({ token: await token.toJwt(), url: config.url });
 });
 
-// — POST: LiveKit access token for a room member (camera only).
+// — POST: LiveKit access token for a room member (camera and microphone).

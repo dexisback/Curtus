@@ -5,9 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { Ban, MoreVertical, UserMinus, UserPlus, X } from 'lucide-react';
 import { formatClock, formatDurationCompact } from '@/lib/study-time-format';
-
-const EASE_OUT: readonly [number, number, number, number] = [0, 0, 0.58, 1];
-const EASE_IN: readonly [number, number, number, number] = [0.42, 0, 1, 1];
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 
 export type ProfileModalUser = {
   id: string;
@@ -115,7 +113,7 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
                   onClick={() => setSelectedDate(day.date)}
                   title={`${shortDateLabel(day.date)} - ${formatClock(day.totalSeconds)}`}
                   className={
-                    'aspect-square rounded-[3px] border bg-cta/90 transition-[transform,opacity,border-color] duration-150 hover:scale-[1.03] ' +
+                    'aspect-square rounded-[3px] border bg-cta/90 transition-[opacity,border-color] duration-150 ' +
                     (selectedCell
                       ? 'border-foreground/55 shadow-[0_0_0_1px_rgba(0,0,0,0.08)]'
                       : 'border-border/35')
@@ -212,7 +210,8 @@ export default function ProfileModal({
           className="fixed inset-0 z-[200] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_IN } }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+          transition={QUICK}
           onClick={onBackdrop}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
@@ -239,9 +238,10 @@ export default function ProfileModal({
 
           <m.div
             className="relative z-10 my-auto w-full max-w-md sm:my-0"
-            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.25, ease: EASE_OUT }}
+            exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+            transition={ENTER}
             onClick={(e) => e.stopPropagation()}
           >
             <div

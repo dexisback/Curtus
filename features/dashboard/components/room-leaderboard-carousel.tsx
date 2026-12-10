@@ -2,10 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Video, VideoOff } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+} from 'lucide-react';
 import type { VideoTrack } from 'livekit-client';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 import VideoTrackView from '@/components/room/video-track-view';
+import { ENTER, EXIT, MOVE } from '@/lib/ui-motion';
 
 export type RoomTimerMember = {
   id: string;
@@ -17,13 +25,15 @@ export type RoomTimerMember = {
   todaySeconds: number;
   /** In the room right now. Only set in the room view. */
   online?: boolean;
+  /** Microphone on. Only set in the room view. */
+  mic?: boolean;
 };
 
 export type TileVideo =
   | { state: 'off' | 'connecting' | 'error' }
   | { state: 'live'; track: VideoTrack; weak: boolean };
 
-export type SelfCamera = {
+export type SelfMediaToggle = {
   on: boolean;
   starting: boolean;
   error: string | null;
@@ -58,6 +68,7 @@ export default function RoomLeaderboardCarousel({
   onRetryVideo,
   currentUserId,
   selfCamera,
+  selfMic,
 }: {
   boards: RoomTimerBoard[];
   compact?: boolean;
@@ -67,7 +78,8 @@ export default function RoomLeaderboardCarousel({
   videoForMember?: (userId: string) => TileVideo;
   onRetryVideo?: () => void;
   currentUserId?: string | null;
-  selfCamera?: SelfCamera;
+  selfCamera?: SelfMediaToggle;
+  selfMic?: SelfMediaToggle;
 }) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -151,7 +163,7 @@ export default function RoomLeaderboardCarousel({
       >
         <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-3">
           <AnimatePresence key={current.id} mode="popLayout">
-            {sortedMembers.map((member, i) => {
+            {sortedMembers.map((member) => {
               const sessionRunning =
                 mounted && member.active
                   ? elapsedSeconds(member.startedAtIso, nowMs)
@@ -181,15 +193,13 @@ export default function RoomLeaderboardCarousel({
                   aria-label={cardClickable ? `Open ${member.name}` : undefined}
                   initial={{ opacity: 0, y: reduceMotion ? 0 : 5 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.9 }}
-                  transition={{
-                    delay: i * 0.03,
-                    duration: 0.2,
-                    ease: [0, 0, 0.58, 1],
-                    layout: { type: 'spring', duration: 0.35, bounce: 0 },
+                  exit={{
+                    opacity: 0,
+                    scale: reduceMotion ? 1 : 0.96,
+                    transition: EXIT,
                   }}
+                  transition={{ ...ENTER, layout: MOVE }}
                   whileTap={cardClickable ? { scale: 0.985 } : undefined}
-                  whileHover={cardClickable ? { y: -1 } : undefined}
                   onClick={
                     cardClickable ? () => onMemberClick?.(member) : undefined
                   }
@@ -206,6 +216,13 @@ export default function RoomLeaderboardCarousel({
                   }
                   data-member-id={member.id}
                   data-video-state={videoForMember ? video.state : undefined}
+                  data-mic={
+                    member.mic === undefined
+                      ? undefined
+                      : member.mic
+                        ? 'on'
+                        : 'off'
+                  }
                   className={
                     'relative flex min-h-[7.5rem] w-full flex-col overflow-hidden rounded-[6px] border border-border/50 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
                     (cardClickable ? 'cursor-pointer ' : '') +
@@ -295,34 +312,79 @@ export default function RoomLeaderboardCarousel({
                     />
                   ) : null}
 
-                  {isSelf && selfCamera ? (
-                    <div className="absolute right-1 top-1 z-20">
-                      <m.button
-                        type="button"
-                        whileTap={{ scale: 0.92 }}
-                        disabled={selfCamera.starting}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selfCamera.onToggle();
-                        }}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/22 bg-[#161925]/58 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-[#161925]/72 disabled:opacity-60"
-                        aria-label={
-                          selfCamera.on ? 'Turn camera off' : 'Turn camera on'
-                        }
-                        title={
-                          selfCamera.on
-                            ? 'Camera on — click to turn off'
-                            : 'Camera off — click to turn on'
-                        }
-                      >
-                        {selfCamera.starting ? (
-                          <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
-                        ) : selfCamera.on ? (
-                          <Video size={15} strokeWidth={1.85} />
-                        ) : (
-                          <VideoOff size={15} strokeWidth={1.85} />
-                        )}
-                      </m.button>
+                  {!isSelf && member.mic ? (
+                    <span
+                      className="absolute right-1.5 top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-[#161925]/58 text-white"
+                      title="Microphone on"
+                    >
+                      <Mic
+                        size={11}
+                        strokeWidth={2}
+                        aria-label="Microphone on"
+                      />
+                    </span>
+                  ) : null}
+
+                  {isSelf && (selfCamera || selfMic) ? (
+                    <div className="absolute right-1 top-1 z-20 flex flex-col gap-1 sm:flex-row">
+                      {selfCamera ? (
+                        <m.button
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          disabled={selfCamera.starting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selfCamera.onToggle();
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/22 bg-[#161925]/58 sm:h-8 sm:w-8 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-[#161925]/72 disabled:opacity-60"
+                          aria-label={
+                            selfCamera.on ? 'Turn camera off' : 'Turn camera on'
+                          }
+                          title={
+                            selfCamera.on
+                              ? 'Camera on — click to turn off'
+                              : 'Camera off — click to turn on'
+                          }
+                        >
+                          {selfCamera.starting ? (
+                            <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
+                          ) : selfCamera.on ? (
+                            <Video size={15} strokeWidth={1.85} />
+                          ) : (
+                            <VideoOff size={15} strokeWidth={1.85} />
+                          )}
+                        </m.button>
+                      ) : null}
+                      {selfMic ? (
+                        <m.button
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          disabled={selfMic.starting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selfMic.onToggle();
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/22 bg-[#161925]/58 sm:h-8 sm:w-8 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-[#161925]/72 disabled:opacity-60"
+                          aria-label={
+                            selfMic.on
+                              ? 'Turn microphone off'
+                              : 'Turn microphone on'
+                          }
+                          title={
+                            selfMic.on
+                              ? 'Microphone on — click to turn off'
+                              : 'Microphone off — click to turn on'
+                          }
+                        >
+                          {selfMic.starting ? (
+                            <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/70" />
+                          ) : selfMic.on ? (
+                            <Mic size={15} strokeWidth={1.85} />
+                          ) : (
+                            <MicOff size={15} strokeWidth={1.85} />
+                          )}
+                        </m.button>
+                      ) : null}
                     </div>
                   ) : null}
                 </m.div>

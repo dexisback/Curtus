@@ -312,7 +312,7 @@ export default async function ProfilePage() {
                   >
                     <div className="relative flex w-full flex-1 items-end">
                       <div
-                        className="w-full rounded-sm bg-cta/70 transition-[height] duration-300"
+                        className="w-full rounded-sm bg-cta/70"
                         style={{ height: `${barH}px` }}
                         title={`${date}: ${formatDurationCompact(totalSeconds)} (${formatClock(totalSeconds)})`}
                       />

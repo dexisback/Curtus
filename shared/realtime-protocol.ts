@@ -13,6 +13,7 @@ export type RoomMember = {
   /** In the room right now. */
   online: boolean;
   camera: boolean;
+  mic: boolean;
   /** Completed study time today. */
   todaySeconds: number;
   /** Start of the running timer (clamped to today), null when not studying. */
@@ -53,6 +54,7 @@ export type RoomEvent =
   | { type: 'member:updated'; roomId: string; userId: string; role: RoomRole }
   | { type: 'presence:online'; roomId: string; userId: string; online: boolean }
   | { type: 'presence:camera'; roomId: string; userId: string; camera: boolean }
+  | { type: 'presence:mic'; roomId: string; userId: string; mic: boolean }
   | {
       type: 'member:timer';
       roomId: string;
@@ -83,6 +85,10 @@ export type ClientToServerEvents = {
     payload: { roomId: string; on: boolean },
     ack: (reply: Reply) => void,
   ) => void;
+  'mic:set': (
+    payload: { roomId: string; on: boolean },
+    ack: (reply: Reply) => void,
+  ) => void;
   'chat:send': (
     payload: { roomId: string; content: string; clientNonce: string },
     ack: (reply: Reply<{ message: ChatMessagePayload }>) => void,
@@ -95,6 +101,7 @@ export type ServerToClientEvents = {
   'member:updated': (payload: RoomEventPayload<'member:updated'>) => void;
   'presence:online': (payload: RoomEventPayload<'presence:online'>) => void;
   'presence:camera': (payload: RoomEventPayload<'presence:camera'>) => void;
+  'presence:mic': (payload: RoomEventPayload<'presence:mic'>) => void;
   'member:timer': (payload: RoomEventPayload<'member:timer'>) => void;
   'room:kicked': (payload: { roomId: string }) => void;
   'room:deleted': (payload: { roomId: string }) => void;

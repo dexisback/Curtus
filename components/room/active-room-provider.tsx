@@ -21,6 +21,7 @@ import {
   type RoomSession,
   type SessionAction,
 } from '@/lib/room-session';
+import RoomAudio from './room-audio';
 import { useRoomMedia } from './use-room-media';
 
 const STORAGE_KEY = 'curtus:active-room';
@@ -55,6 +56,10 @@ type ActiveRoomContextValue = RoomSession & {
   cameraStarting: boolean;
   cameraError: string | null;
   toggleCamera: () => void;
+  micOn: boolean;
+  micStarting: boolean;
+  micError: string | null;
+  toggleMic: () => void;
   media: ReturnType<typeof useRoomMedia>;
   /** The room page is on screen, so other people's video is worth loading. */
   setViewing: (viewing: boolean) => void;
@@ -70,7 +75,7 @@ export function useActiveRoom() {
 
 /**
  * Owns the room you're in, across every page. Pages only display it, so
- * navigating around never exits the room or turns the camera off.
+ * navigating around never exits the room or turns the camera or mic off.
  */
 export default function ActiveRoomProvider({
   children,
@@ -82,12 +87,16 @@ export default function ActiveRoomProvider({
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraPending, setCameraPending] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [micOn, setMicOn] = useState(false);
+  const [micPending, setMicPending] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
 
   // socket handlers need the current values the moment they change
   const sessionRef = useRef(session);
   const cameraRef = useRef(false);
   const restoreCameraRef = useRef(false);
+  const micRef = useRef(false);
   const rejoinTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const joinRef = useRef<() => Promise<void>>(async () => {});
 
@@ -118,6 +127,17 @@ export default function ActiveRoomProvider({
   const showCameraError = useCallback((message: string) => {
     setCameraError(message);
     toast.error(message, { id: 'camera-error' });
+  }, []);
+
+  // the mic is never stored, so a refresh always brings you back muted
+  const applyMic = useCallback((on: boolean) => {
+    micRef.current = on;
+    setMicOn(on);
+  }, []);
+
+  const showMicError = useCallback((message: string) => {
+    setMicError(message);
+    toast.error(message, { id: 'mic-error' });
   }, []);
 
   /** Asks the server for one of the room's camera slots. */
@@ -152,6 +172,33 @@ export default function ActiveRoomProvider({
     }
   }, [applyCamera]);
 
+  const claimMic = useCallback(async () => {
+    const socket = getSocket();
+    const { room } = sessionRef.current;
+    if (!socket || !room) return;
+    setMicPending(true);
+    const reply = await emitWithAck(socket, 'mic:set', {
+      roomId: room.id,
+      on: true,
+    });
+    setMicPending(false);
+    if (sessionRef.current.room?.id !== room.id) return;
+    if (reply.ok) {
+      applyMic(true);
+      return;
+    }
+    applyMic(false);
+    showMicError('Could not turn your microphone on. Try again.');
+  }, [applyMic, showMicError]);
+
+  const releaseMic = useCallback(() => {
+    const { room } = sessionRef.current;
+    applyMic(false);
+    if (room) {
+      getSocket()?.emit('mic:set', { roomId: room.id, on: false }, () => {});
+    }
+  }, [applyMic]);
+
   const join = useCallback(async () => {
     clearTimeout(rejoinTimerRef.current);
     const socket = connectWithAuth();
@@ -170,10 +217,12 @@ export default function ActiveRoomProvider({
         snapshot: reply.snapshot,
       });
       if (cameraRef.current || restoreCameraRef.current) void claimCamera();
+      if (micRef.current) void claimMic(); // presence resets on every join
       return;
     }
     if (reply.error === 'not_member') {
       applyCamera(false);
+      applyMic(false);
       dispatch({ type: 'end' });
       persist();
       toast.error('You are no longer a member of this room');
@@ -184,7 +233,7 @@ export default function ActiveRoomProvider({
       () => void joinRef.current(),
       REJOIN_DELAY_MS,
     );
-  }, [applyCamera, claimCamera, dispatch, persist, router]);
+  }, [applyCamera, applyMic, claimCamera, claimMic, dispatch, persist, router]);
 
   useEffect(() => {
     joinRef.current = join;
@@ -196,6 +245,9 @@ export default function ActiveRoomProvider({
     restoreCameraRef.current = false;
     setCameraOn(false);
     setCameraError(null);
+    micRef.current = false;
+    setMicOn(false);
+    setMicError(null);
     dispatch({ type: 'end' });
     writeStored(null);
   }, [dispatch]);
@@ -210,6 +262,9 @@ export default function ActiveRoomProvider({
       restoreCameraRef.current = stored?.id === room.id && stored.camera;
       setCameraOn(false);
       setCameraError(null);
+      micRef.current = false;
+      setMicOn(false);
+      setMicError(null);
       dispatch({ type: 'enter', room });
       persist();
       void join();
@@ -237,6 +292,20 @@ export default function ActiveRoomProvider({
     }
     void claimCamera();
   }, [claimCamera, releaseCamera, showCameraError]);
+
+  const toggleMic = useCallback(() => {
+    if (sessionRef.current.status !== 'live') return;
+    setMicError(null);
+    if (micRef.current) {
+      releaseMic();
+      return;
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices) {
+      showMicError('Microphone needs HTTPS');
+      return;
+    }
+    void claimMic();
+  }, [claimMic, releaseMic, showMicError]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -278,6 +347,8 @@ export default function ActiveRoomProvider({
         userId: string;
         camera: boolean;
       }) => dispatch({ type: 'presence:camera', ...p }),
+      'presence:mic': (p: { roomId: string; userId: string; mic: boolean }) =>
+        dispatch({ type: 'presence:mic', ...p }),
       'member:timer': (
         p: Omit<Extract<SessionAction, { type: 'member:timer' }>, 'type'>,
       ) => dispatch({ type: 'member:timer', ...p }),
@@ -293,6 +364,8 @@ export default function ActiveRoomProvider({
         cameraRef.current = false;
         restoreCameraRef.current = false;
         setCameraOn(false);
+        micRef.current = false;
+        setMicOn(false);
         dispatch({ type: 'replaced', roomId: p.roomId });
         writeStored(null); // refreshing this tab shouldn't steal it back
       },
@@ -321,17 +394,31 @@ export default function ActiveRoomProvider({
     [releaseCamera, showCameraError],
   );
 
+  const onMicError = useCallback(
+    (message: string) => {
+      releaseMic();
+      showMicError(message);
+    },
+    [releaseMic, showMicError],
+  );
+
   const othersOnCamera = session.members.some(
     (m) => m.camera && m.id !== session.selfId,
   );
+  const othersOnMic = session.members.some(
+    (m) => m.mic && m.id !== session.selfId,
+  );
+  // listening needs the connection on every page; video only on the room page
   const media = useRoomMedia({
     roomCode:
       session.status === 'live' || session.status === 'reconnecting'
         ? (session.room?.code ?? null)
         : null,
-    wanted: cameraOn || (viewing && othersOnCamera),
+    wanted: cameraOn || micOn || othersOnMic || (viewing && othersOnCamera),
     publishCamera: cameraOn,
+    publishMic: micOn,
     onCameraError,
+    onMicError,
   });
 
   const cameraStarting =
@@ -339,6 +426,24 @@ export default function ActiveRoomProvider({
     (cameraOn &&
       !media.tracks[session.selfId ?? ''] &&
       media.status !== 'error');
+  const micStarting =
+    micPending || (micOn && !media.localMic && media.status !== 'error');
+
+  // usually after a refresh: the browser won't play audio before a tap
+  const audioBlocked =
+    !media.canPlayAudio && Object.keys(media.audioTracks).length > 0;
+  const { startAudio } = media;
+  useEffect(() => {
+    if (!audioBlocked) {
+      toast.dismiss('room-audio');
+      return;
+    }
+    toast('Your browser paused the room audio', {
+      id: 'room-audio',
+      duration: Infinity,
+      action: { label: 'Play', onClick: startAudio },
+    });
+  }, [audioBlocked, startAudio]);
 
   const value = useMemo(
     () => ({
@@ -349,6 +454,10 @@ export default function ActiveRoomProvider({
       cameraStarting,
       cameraError,
       toggleCamera,
+      micOn,
+      micStarting,
+      micError,
+      toggleMic,
       media,
       setViewing,
     }),
@@ -360,6 +469,10 @@ export default function ActiveRoomProvider({
       cameraStarting,
       cameraError,
       toggleCamera,
+      micOn,
+      micStarting,
+      micError,
+      toggleMic,
       media,
     ],
   );
@@ -367,6 +480,7 @@ export default function ActiveRoomProvider({
   return (
     <ActiveRoomContext.Provider value={value}>
       {children}
+      <RoomAudio tracks={media.audioTracks} />
     </ActiveRoomContext.Provider>
   );
 }

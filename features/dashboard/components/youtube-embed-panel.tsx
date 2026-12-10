@@ -11,13 +11,12 @@ import {
   SCREW_SIZE,
   SCREW_INSET,
 } from './panel-tokens';
-import { SPRING_HOVER } from '@/lib/ui-motion';
 
 const EMPTY_TOOLTIP = 'start watching a youtube video';
 
 type Props = {
   embedUrl: string | null;
-  /** Library: fixed 16:9; dashboard: fills parent height. */
+  /** Library: fixed 16:9; dashboard: 16:9, or fills the row on wide screens. */
   large?: boolean;
   /** Shown when `large` and no URL (one line, no icon). */
   emptyHint?: string | null;
@@ -48,25 +47,21 @@ export default function YouTubeEmbedPanel({
       className={
         isLibraryLayout
           ? 'flex w-full min-w-0 flex-col items-stretch'
-          : 'flex h-full w-full min-h-0 min-w-0 max-w-[100vw] items-stretch justify-center pl-0 pr-0 pt-1.5 pb-3 sm:pl-2 sm:pr-1 sm:pt-2 sm:pb-4 lg:justify-end lg:pr-0.5'
+          : 'flex h-full w-full min-h-0 min-w-0 max-w-[100vw] items-stretch justify-center pl-0 pr-0 pt-1.5 pb-3 sm:pl-2 sm:pr-1 sm:pt-2 sm:pb-4 xl:justify-end xl:pr-0.5'
       }
     >
-      <m.div
+      <div
         className={
           'relative flex w-full flex-col border border-black/[0.035] bg-[color:var(--panel-texture-bg)] ring-1 ring-inset ring-black/[0.035] ' +
           (isLibraryLayout
             ? 'min-w-0 shrink-0'
-            : 'h-full min-h-0 min-w-0 max-h-full w-full shrink-0 sm:max-w-[min(100%,94vw)] lg:w-[min(100%,90%)]')
+            : 'min-h-0 min-w-0 w-full shrink-0 sm:max-w-[min(100%,94vw)] xl:h-full xl:max-h-full xl:w-[min(100%,90%)]')
         }
         style={{
           borderRadius: `${OUTER_RADIUS}px`,
           padding: `${GAP}px`,
           boxShadow: PANEL_SHADOW,
         }}
-        whileHover={
-          isLibraryLayout ? undefined : { y: -1, rotate: 0.06, scale: 1.002 }
-        }
-        transition={SPRING_HOVER}
       >
         <Screw
           className="absolute"
@@ -91,7 +86,7 @@ export default function YouTubeEmbedPanel({
           className={
             isLibraryLayout
               ? 'relative aspect-video w-full overflow-hidden bg-neutral-950'
-              : 'relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-neutral-950'
+              : 'relative flex aspect-video min-h-0 w-full items-center justify-center overflow-hidden bg-neutral-950 xl:aspect-auto xl:flex-1'
           }
           style={{ borderRadius: `${INNER_RADIUS}px` }}
         >
@@ -122,11 +117,7 @@ export default function YouTubeEmbedPanel({
             <iframe
               src={embedUrl}
               title="YouTube player"
-              className={
-                isLibraryLayout
-                  ? 'absolute inset-0 h-full w-full'
-                  : 'h-full w-full'
-              }
+              className="absolute inset-0 h-full w-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerPolicy="strict-origin-when-cross-origin"
               allowFullScreen
@@ -156,7 +147,7 @@ export default function YouTubeEmbedPanel({
             </div>
           )}
         </div>
-      </m.div>
+      </div>
     </div>
   );
 }

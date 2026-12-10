@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { CalendarDays, CheckSquare, Goal, Pencil, Plus, X } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 import type { TaskType } from './page';
 
 type TodoTask = {
@@ -51,22 +52,16 @@ function dateDiff(target: Date) {
   return Math.ceil((end - start) / 86_400_000);
 }
 
-function AnimatedTrashIcon({ open }: { open: boolean }) {
+function TrashIcon() {
   return (
-    <m.svg
+    <svg
       width="14"
       height="14"
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
     >
-      <m.g
-        animate={
-          open ? { rotate: -14, x: 0, y: -2.4 } : { rotate: 0, x: 0, y: 0 }
-        }
-        transition={{ type: 'spring', duration: 0.22, bounce: 0 }}
-        style={{ transformOrigin: '11px 7px' }}
-      >
+      <g>
         <path
           d="M6 7H16"
           stroke="currentColor"
@@ -78,7 +73,7 @@ function AnimatedTrashIcon({ open }: { open: boolean }) {
           stroke="currentColor"
           strokeWidth="1.8"
         />
-      </m.g>
+      </g>
       <path
         d="M6 7h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7Z"
         stroke="currentColor"
@@ -90,7 +85,7 @@ function AnimatedTrashIcon({ open }: { open: boolean }) {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-    </m.svg>
+    </svg>
   );
 }
 
@@ -105,7 +100,6 @@ export default function TodoWorkspaceClient({
 }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [slicedId, setSlicedId] = useState<string | null>(null);
-  const [hoveredDeleteId, setHoveredDeleteId] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const editingTaskIdRef = useRef<string | null>(null);
   const [modalTitle, setModalTitle] = useState('');
@@ -396,8 +390,6 @@ export default function TodoWorkspaceClient({
               <m.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
-                whileHover={{ y: -1, scale: 1.04, rotate: 0 }}
-                transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
                 onClick={openCreateModal}
                 className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-border/70 bg-background text-foreground
                   shadow-[0_1px_2px_rgba(17,24,39,0.06)]"
@@ -462,39 +454,21 @@ export default function TodoWorkspaceClient({
                       <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
-                        whileHover={{ rotate: -18, x: 0.3 }}
-                        transition={{
-                          type: 'spring',
-                          duration: 0.3,
-                          bounce: 0,
-                        }}
                         onClick={() => openEditModal(task)}
-                        className="group relative flex h-7 w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted"
+                        className="relative flex h-7 w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted"
                         aria-label="Edit todo"
                       >
                         <Pencil size={12} />
-                        <m.span
-                          className="pointer-events-none absolute -bottom-0.5 left-1/2 h-[1.5px] w-3 -translate-x-1/2 rounded-full bg-current opacity-0"
-                          initial={false}
-                          whileHover={{ opacity: 0.55, scaleX: [0.2, 1] }}
-                          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                        />
                       </m.button>
 
                       <m.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
-                        onHoverStart={() => setHoveredDeleteId(task.id)}
-                        onHoverEnd={() =>
-                          setHoveredDeleteId((prev) =>
-                            prev === task.id ? null : prev,
-                          )
-                        }
                         onClick={() => void deleteTask(task.id)}
                         className="relative flex h-7 w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-muted"
                         aria-label="Delete todo"
                       >
-                        <AnimatedTrashIcon open={hoveredDeleteId === task.id} />
+                        <TrashIcon />
                       </m.button>
                     </div>
 
@@ -601,7 +575,8 @@ export default function TodoWorkspaceClient({
             className="fixed inset-0 z-[120] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
             onClick={(e) => {
               if (e.target === e.currentTarget && !modalBusy) closeModal();
             }}
@@ -614,10 +589,10 @@ export default function TodoWorkspaceClient({
               }}
             />
             <m.div
-              initial={{ y: 8, opacity: 0, scale: 0.985 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 8, opacity: 0, scale: 0.985 }}
-              transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
+              initial={{ opacity: 0, y: 8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+              transition={ENTER}
               className="relative z-10 my-auto w-full max-w-md rounded-xl border border-border/60 bg-card p-4 sm:my-0
                 shadow-[0_1px_2px_rgba(17,24,39,0.06),0_18px_40px_rgba(17,24,39,0.12)]"
             >

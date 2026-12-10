@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { m, AnimatePresence } from 'motion/react';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 import {
   Check,
   ExternalLink,
@@ -296,9 +297,13 @@ export default function LibraryClient({
                       }}
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
-                      whileTap={{ scale: 0.985 }}
+                      exit={{
+                        opacity: 0,
+                        pointerEvents: 'none',
+                        transition: EXIT,
+                      }}
+                      transition={ENTER}
+                      whileTap={{ scale: 0.98 }}
                       className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${rowClass}`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -534,18 +539,18 @@ export default function LibraryClient({
             className="fixed inset-0 z-[140] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: [0, 0, 0.58, 1] }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+            transition={QUICK}
             onClick={(e) => {
               if (e.target === e.currentTarget && !busy) setPreviewOpen(false);
             }}
           >
             <div className="absolute inset-0 bg-background/45 backdrop-blur-sm" />
             <m.div
-              initial={{ y: 8, opacity: 0, scale: 0.985 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 8, opacity: 0, scale: 0.985 }}
-              transition={{ duration: 0.2, ease: [0, 0, 0.58, 1] }}
+              initial={{ opacity: 0, y: 8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+              transition={ENTER}
               className="relative z-10 my-auto w-full max-w-4xl max-h-[min(92vh,calc(100dvh-3rem))] overflow-y-auto overflow-x-hidden rounded-2xl border border-border/50 bg-card/95 p-3 shadow-[0_12px_40px_rgba(17,24,39,0.14)] sm:my-0"
             >
               <p className="mb-2 text-sm font-medium leading-snug tracking-tight text-foreground antialiased">

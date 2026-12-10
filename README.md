@@ -47,7 +47,7 @@ Whether you're studying for exams or just need a quiet place to get work done al
 ## Features
 
 - **Study Rooms**: Join open community rooms or create private, invite-only rooms for you and your friends.
-- **Video & Chat**: Camera-only video over [LiveKit](https://livekit.io/), keeping you visually accountable alongside real-time text chat.
+- **Video, Voice & Chat**: Camera and microphone over [LiveKit](https://livekit.io/), alongside real-time text chat. The mic starts off and stays on as you move around the app.
 - **Stay in your room**: Browse the rest of the app without leaving. A navbar pill shows your room and live study time.
 - **Focus Timer**: Built-in study timers to track your deep work sessions automatically. The study day resets at 5 AM IST.
 - **Global Leaderboards**: Track your total study duration, maintain daily streaks, and view global rankings.
@@ -63,8 +63,8 @@ Whether you're studying for exams or just need a quiet place to get work done al
 Curtus uses a decoupled architecture:
 
 - The **Next.js app** serves pages and the REST API. It owns every write: rooms, membership, the study timer.
-- A standalone **Socket.IO server** handles who is in a room, camera slots and chat. The app tells it about changes through a signed endpoint (`POST /internal/events`), so everyone sees them immediately.
-- **LiveKit Cloud** carries video. The app issues short-lived tokens that only allow publishing a camera.
+- A standalone **Socket.IO server** handles who is in a room, camera slots, microphones and chat. The app tells it about changes through a signed endpoint (`POST /internal/events`), so everyone sees them immediately.
+- **LiveKit Cloud** carries video and voice. The app issues short-lived tokens that only allow publishing a camera and a microphone.
 
 ```mermaid
 graph TD
@@ -77,10 +77,10 @@ graph TD
     end
 
     subgraph Realtime ["Socket.IO server on Render"]
-        SocketServer["Room presence, camera slots, chat"]
+        SocketServer["Room presence, camera slots, mics, chat"]
     end
 
-    LiveKit["LiveKit Cloud (video)"]
+    LiveKit["LiveKit Cloud (video, voice)"]
 
     subgraph Infrastructure ["Data and Caching"]
         Postgres[("Neon Postgres")]
@@ -89,7 +89,7 @@ graph TD
 
     Client <-->|REST and RSC| NextApp
     Client <-->|WebSocket| SocketServer
-    Client <-->|WebRTC video| LiveKit
+    Client <-->|WebRTC video and voice| LiveKit
     NextApp -->|Signed events| SocketServer
 
     NextApp <--> Postgres
@@ -107,7 +107,7 @@ Code used by both the app and the socket server lives in `shared/`.
 ## Tech Stack
 
 - **Frontend Application**: [Next.js 16](https://nextjs.org/) (App Router), React 19
-- **Video**: [LiveKit](https://livekit.io/) (WebRTC SFU)
+- **Video and voice**: [LiveKit](https://livekit.io/) (WebRTC SFU)
 - **Styling & Components**: [Tailwind CSS v4](https://tailwindcss.com/), Radix UI, Shadcn
 - **Animation**: [Framer Motion](https://www.framer.com/motion/), [GSAP](https://gsap.com/)
 - **Database Layer**: [Neon Postgres](https://neon.tech/), [Prisma v7 ORM](https://www.prisma.io/)
@@ -119,7 +119,7 @@ Code used by both the app and the socket server lives in `shared/`.
 
 ## Known Limitations
 
-- **Cameras per room**: Limited to 4 at once by default (`ROOM_CAMERA_LIMIT` on the socket server). LiveKit's free tier is metered by participant minutes, so the app only connects when a camera is on.
+- **Cameras per room**: Limited to 4 at once by default (`ROOM_CAMERA_LIMIT` on the socket server). LiveKit's free tier is metered by participant minutes, so the app only connects while someone in the room has a camera or mic on.
 - **Microphones Intentionally Disabled**: To strictly preserve the quiet, distraction-free "study library" atmosphere, audio transmission (microphones) is permanently disabled. Communication is strictly limited to text chat and visual accountability.
 
 ---
@@ -160,7 +160,7 @@ cp .env.example .env
 - `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET`: Authentication credentials.
 - `UPSTASH_REDIS_URL` / `UPSTASH_REDIS_TOKEN`: Redis connection parameters.
 - `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_SOCKET_URL`: Public URIs for the frontend and socket server.
-- `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`: from a [LiveKit Cloud](https://cloud.livekit.io/) project. Needed for video only.
+- `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`: from a [LiveKit Cloud](https://cloud.livekit.io/) project. Needed for video and voice only.
 
 *(Note: OAuth keys such as `GOOGLE_CLIENT_ID` are optional but required for social login).*
 
@@ -204,7 +204,7 @@ The application will be accessible at `http://localhost:3000`.
 - `npm start` — Run the compiled Next.js application.
 - `npm run check` — Execute ESLint and TypeScript type checking.
 - `npm test` — Run Vitest unit and integration tests.
-- `npm run test:e2e` — Two-browser Playwright tests of rooms, video and the timer. Start both servers first, and point `DATABASE_URL` at a database you don't mind adding test users to. Needs `npx playwright install chromium` once (or set `E2E_BROWSER_CHANNEL=chrome`).
+- `npm run test:e2e` — Playwright tests of rooms, video, voice, the timer and the phone dashboard. Start both servers first, and point `DATABASE_URL` at a database you don't mind adding test users to. Needs `npx playwright install chromium` once (or set `E2E_BROWSER_CHANNEL=chrome`).
 - `npm run format` — Format the codebase using Prettier.
 
 ---

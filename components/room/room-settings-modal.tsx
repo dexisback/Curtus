@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
+import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
 import { Copy, Settings, Trash2, X } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 
@@ -48,8 +49,8 @@ export default function RoomSettingsModal({
           className="fixed inset-0 z-[130] flex max-h-[100dvh] items-end justify-center overflow-y-auto overflow-x-hidden p-4 sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: [0, 0, 0.58, 1] }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: EXIT }}
+          transition={QUICK}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               play('modalClose');
@@ -58,10 +59,7 @@ export default function RoomSettingsModal({
             }
           }}
         >
-          <m.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+          <div
             className="absolute inset-0 bg-background/45 backdrop-blur-sm"
             aria-hidden
           />
@@ -69,10 +67,10 @@ export default function RoomSettingsModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="room-settings-title"
-            initial={{ y: 10, opacity: 0, scale: 0.985 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 8, opacity: 0, scale: 0.985 }}
-            transition={{ type: 'spring', duration: 0.28, bounce: 0 }}
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.985, transition: EXIT }}
+            transition={ENTER}
             className="shadow-float relative z-10 my-auto w-full max-w-md overflow-hidden rounded-2xl border border-border/40 bg-card/96 ring-1 ring-inset ring-black/[0.035] sm:my-0 dark:border-border/50 dark:bg-card/94 dark:ring-white/[0.06]
               dark:shadow-[0_2px_6px_rgb(0_0_0/0.28),0_24px_56px_rgb(0_0_0/0.34),inset_0_1px_0_rgb(255_255_255/0.05)]"
           >

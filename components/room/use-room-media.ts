@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Room, VideoTrack } from 'livekit-client';
+import type { RemoteAudioTrack, Room, VideoTrack } from 'livekit-client';
 
-import { cameraErrorMessage } from '@/lib/camera-errors';
+import { mediaErrorMessage } from '@/lib/media-errors';
 
 export type MediaStatus =
   | 'idle'
@@ -20,21 +20,33 @@ const loadLiveKit = () => import('livekit-client');
 
 type Options = {
   roomCode: string | null;
-  /** True while we're sending our camera or looking at someone else's. */
+  /** True while we're sending our camera or mic, or someone is worth watching or hearing. */
   wanted: boolean;
   publishCamera: boolean;
+  publishMic: boolean;
   onCameraError: (message: string) => void;
+  onMicError: (message: string) => void;
 };
 
-/** One LiveKit connection: publishes our camera and exposes everyone's video. */
+/**
+ * One LiveKit connection: publishes our camera and microphone and exposes
+ * everyone's video and audio.
+ */
 export function useRoomMedia({
   roomCode,
   wanted,
   publishCamera,
+  publishMic,
   onCameraError,
+  onMicError,
 }: Options) {
   const [status, setStatus] = useState<MediaStatus>('idle');
   const [tracks, setTracks] = useState<Record<string, VideoTrack>>({});
+  const [audioTracks, setAudioTracks] = useState<
+    Record<string, RemoteAudioTrack>
+  >({});
+  const [localMic, setLocalMic] = useState(false);
+  const [canPlayAudio, setCanPlayAudio] = useState(true);
   const [weakIds, setWeakIds] = useState<string[]>([]);
   const [connectedRoom, setConnectedRoom] = useState<Room | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -42,12 +54,16 @@ export function useRoomMedia({
   const roomRef = useRef<Room | null>(null);
   const generationRef = useRef(0);
   const publishRef = useRef(publishCamera);
+  const publishMicRef = useRef(publishMic);
   const publishQueueRef = useRef<Promise<void>>(Promise.resolve());
   const onCameraErrorRef = useRef(onCameraError);
+  const onMicErrorRef = useRef(onMicError);
 
   useEffect(() => {
     publishRef.current = publishCamera;
+    publishMicRef.current = publishMic;
     onCameraErrorRef.current = onCameraError;
+    onMicErrorRef.current = onMicError;
   });
 
   const disconnect = useCallback(() => {
@@ -57,6 +73,9 @@ export function useRoomMedia({
     void room?.disconnect();
     setConnectedRoom(null);
     setTracks({});
+    setAudioTracks({});
+    setLocalMic(false);
+    setCanPlayAudio(true);
     setWeakIds([]);
     setStatus('idle');
   }, []);
@@ -75,6 +94,9 @@ export function useRoomMedia({
         if (publishRef.current) {
           onCameraErrorRef.current('Video is not configured');
         }
+        if (publishMicRef.current) {
+          onMicErrorRef.current('Microphone is not available right now');
+        }
         return;
       }
       if (!res.ok) throw new Error(`Video token request failed: ${res.status}`);
@@ -90,6 +112,11 @@ export function useRoomMedia({
         dynacast: true,
         videoCaptureDefaults: {
           resolution: { width: 640, height: 360, frameRate: 15 },
+        },
+        audioCaptureDefaults: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
         },
         publishDefaults: {
           simulcast: true,
@@ -117,7 +144,23 @@ export function useRoomMedia({
             weak.push(participant.identity);
           }
         }
+        // only other people's microphones are played; ours would echo
+        const nextAudio: Record<string, RemoteAudioTrack> = {};
+        for (const participant of room.remoteParticipants.values()) {
+          const mic = participant.getTrackPublication(
+            lk.Track.Source.Microphone,
+          );
+          if (mic?.audioTrack && !mic.isMuted) {
+            nextAudio[participant.identity] =
+              mic.audioTrack as RemoteAudioTrack;
+          }
+        }
+        const ownMic = room.localParticipant.getTrackPublication(
+          lk.Track.Source.Microphone,
+        );
         setTracks(nextTracks);
+        setAudioTracks(nextAudio);
+        setLocalMic(Boolean(ownMic?.track && !ownMic.isMuted));
         setWeakIds(weak);
       };
 
@@ -130,6 +173,9 @@ export function useRoomMedia({
         .on(lk.RoomEvent.LocalTrackUnpublished, sync)
         .on(lk.RoomEvent.ParticipantDisconnected, sync)
         .on(lk.RoomEvent.ConnectionQualityChanged, sync)
+        .on(lk.RoomEvent.AudioPlaybackStatusChanged, () =>
+          setCanPlayAudio(room.canPlaybackAudio),
+        )
         .on(lk.RoomEvent.Reconnecting, () => setStatus('reconnecting'))
         .on(lk.RoomEvent.Reconnected, () => {
           setStatus('connected');
@@ -141,6 +187,9 @@ export function useRoomMedia({
           roomRef.current = null;
           setConnectedRoom(null);
           setTracks({});
+          setAudioTracks({});
+          setLocalMic(false);
+          setCanPlayAudio(true);
           setStatus('error');
         });
 
@@ -151,6 +200,7 @@ export function useRoomMedia({
       }
       setStatus('connected');
       setConnectedRoom(room);
+      setCanPlayAudio(room.canPlaybackAudio);
       sync();
     } catch (error) {
       if (stale()) return;
@@ -197,13 +247,53 @@ export function useRoomMedia({
       } catch (error) {
         console.warn('[video] camera failed', error);
         if (publishRef.current) {
-          onCameraErrorRef.current(cameraErrorMessage(error));
+          onCameraErrorRef.current(mediaErrorMessage(error, 'camera'));
         }
       }
     });
   }, [connectedRoom, publishCamera]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  useEffect(() => {
+    if (!connectedRoom) return;
+    // same queue as the camera, so camera and mic changes apply one at a time
+    publishQueueRef.current = publishQueueRef.current.then(async () => {
+      if (roomRef.current !== connectedRoom) return;
+      const { localParticipant } = connectedRoom;
+      try {
+        const lk = await loadLiveKit();
+        if (publishMicRef.current) {
+          await localParticipant.setMicrophoneEnabled(true);
+        } else {
+          const mic = localParticipant.getTrackPublication(
+            lk.Track.Source.Microphone,
+          );
+          // stopping the track also turns the browser's mic indicator off
+          if (mic?.track) {
+            await localParticipant.unpublishTrack(mic.track, true);
+          }
+        }
+      } catch (error) {
+        console.warn('[audio] microphone failed', error);
+        if (publishMicRef.current) {
+          onMicErrorRef.current(mediaErrorMessage(error, 'microphone'));
+        }
+      }
+    });
+  }, [connectedRoom, publishMic]);
 
-  return { status, tracks, weakIds, retry };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const startAudio = useCallback(() => {
+    void roomRef.current?.startAudio();
+  }, []);
+
+  return {
+    status,
+    tracks,
+    audioTracks,
+    localMic,
+    canPlayAudio,
+    startAudio,
+    weakIds,
+    retry,
+  };
 }
