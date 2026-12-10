@@ -4,6 +4,7 @@ import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { requireApiSession, withApi } from '@/lib/api-session';
 import { prisma } from '@/lib/db';
 import { livekitConfig, videoRoomName } from '@/lib/livekit';
+import { logger } from '@/lib/logger';
 import { enforce, limiters } from '@/lib/ratelimit';
 
 type Params = { params: Promise<{ code: string }> };
@@ -16,6 +17,11 @@ export const POST = withApi(async (_request: Request, { params }: Params) => {
 
   const config = livekitConfig();
   if (!config) {
+    logger.warn('Video is not configured', {
+      missing: ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'].filter(
+        (name) => !process.env[name],
+      ),
+    });
     return NextResponse.json(
       { error: 'Video is not configured.' },
       { status: 503 },

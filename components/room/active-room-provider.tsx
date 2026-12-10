@@ -47,6 +47,12 @@ function writeStored(value: StoredRoom | null) {
   }
 }
 
+function notConnected() {
+  toast('Not connected to the room yet. Try again in a moment.', {
+    id: 'room-not-live',
+  });
+}
+
 type ActiveRoomContextValue = RoomSession & {
   /** Enters a room. Any other room you're in is exited. */
   enter: (room: ActiveRoom) => void;
@@ -280,7 +286,10 @@ export default function ActiveRoomProvider({
   }, [end]);
 
   const toggleCamera = useCallback(() => {
-    if (sessionRef.current.status !== 'live') return;
+    if (sessionRef.current.status !== 'live') {
+      notConnected();
+      return;
+    }
     setCameraError(null);
     if (cameraRef.current) {
       releaseCamera();
@@ -294,7 +303,10 @@ export default function ActiveRoomProvider({
   }, [claimCamera, releaseCamera, showCameraError]);
 
   const toggleMic = useCallback(() => {
-    if (sessionRef.current.status !== 'live') return;
+    if (sessionRef.current.status !== 'live') {
+      notConnected();
+      return;
+    }
     setMicError(null);
     if (micRef.current) {
       releaseMic();

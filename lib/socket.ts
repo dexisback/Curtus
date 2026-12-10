@@ -113,6 +113,7 @@ export function getSocket(): StudySocket | null {
         reloadForNewVersion();
         return;
       }
+      console.warn('[socket] connection refused:', error.message);
       if (!socket.active) {
         socketTokenCache = null;
         retryLater(socket);
