@@ -239,7 +239,7 @@ export default function RoomLeaderboardCarousel({
                       ) : null}
                     </>
                   ) : (
-                    <div className="flex flex-1 flex-col items-center justify-center px-2 py-2">
+                    <div className="flex flex-col items-center justify-center px-2 py-2">
                       <AvatarWithFallback
                         name={member.name}
                         src={member.image}
