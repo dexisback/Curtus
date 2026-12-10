@@ -24,7 +24,8 @@ function make(
 }
 
 export const limiters = {
-  studyTimer: make('1 m', 45),
+  studyTimer: make('1 m', 20),
+  timerHeartbeat: make('1 m', 30), // every open tab beats once a minute
   roomsCreate: make('1 h', 10),
   roomsJoin: make('1 m', 30),
   roomsList: make('1 m', 60),

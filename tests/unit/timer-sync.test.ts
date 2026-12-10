@@ -40,7 +40,6 @@ describe('mergeSelfStudyTimer', () => {
             initials: 'ME',
             active: false,
             startedAtIso: new Date(0).toISOString(),
-            todayMinutes: 0,
             todaySeconds: 0,
           },
         ],
@@ -54,7 +53,6 @@ describe('mergeSelfStudyTimer', () => {
     });
 
     expect(merged[0]?.members[0]?.todaySeconds).toBe(120);
-    expect(merged[0]?.members[0]?.todayMinutes).toBe(2);
     expect(merged[0]?.members[0]?.active).toBe(true);
   });
 });

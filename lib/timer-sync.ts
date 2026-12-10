@@ -1,4 +1,5 @@
 import type { RoomTimerBoard } from '@/features/dashboard/components/room-leaderboard-carousel';
+import { getStudyDate, studyDayStart } from '@/shared/study-day';
 
 /** Room-board / study-timer snapshot poll interval (dashboard miniboard, rooms index, provider resync). */
 export const TIMER_POLL_INTERVAL_MS = 60_000;
@@ -19,6 +20,11 @@ export function computeSelfTimerTotalSeconds(params: {
   return base + Math.max(0, Math.floor(params.elapsedSeconds));
 }
 
+/** A session running since before 05:00 only counts from 05:00 today. */
+export function sinceTodayMs(startedAtMs: number, now = new Date()): number {
+  return Math.max(startedAtMs, studyDayStart(getStudyDate(now)).getTime());
+}
+
 /** Overlay canonical study timer onto the current user's member rows so dock and miniboards match. */
 export function mergeSelfStudyTimer(
   boards: RoomTimerBoard[],
@@ -33,7 +39,7 @@ export function mergeSelfStudyTimer(
       if (m.id !== currentUserId) return m;
       const startedAtIso =
         timer.active && timer.startedAtMs !== null
-          ? new Date(timer.startedAtMs).toISOString()
+          ? new Date(sinceTodayMs(timer.startedAtMs)).toISOString()
           : new Date(0).toISOString();
       return {
         ...m,
@@ -41,7 +47,6 @@ export function mergeSelfStudyTimer(
         startedAtIso,
         // Keep this as completed/base seconds only; renderer adds active elapsed once.
         todaySeconds: timer.todaySeconds,
-        todayMinutes: Math.floor(timer.todaySeconds / 60),
       };
     }),
   }));

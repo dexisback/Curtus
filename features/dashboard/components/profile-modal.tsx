@@ -4,10 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { Ban, MoreVertical, UserMinus, UserPlus, X } from 'lucide-react';
-import {
-  formatMinutesClock,
-  formatMinutesCompact,
-} from '@/lib/study-time-format';
+import { formatClock, formatDurationCompact } from '@/lib/study-time-format';
 
 const EASE_OUT: readonly [number, number, number, number] = [0, 0, 0.58, 1];
 const EASE_IN: readonly [number, number, number, number] = [0.42, 0, 1, 1];
@@ -29,7 +26,7 @@ type ProfileModalProps = {
 
 type ActivityDay = {
   date: string;
-  totalMinutes: number;
+  totalSeconds: number;
 };
 
 function weekdayLabel(isoDate: string): string {
@@ -77,7 +74,7 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
     };
   }, [userId]);
 
-  const maxMinutes = Math.max(1, ...days.map((d) => d.totalMinutes));
+  const maxSeconds = Math.max(1, ...days.map((d) => d.totalSeconds));
   const selected = days.find((d) => d.date === selectedDate) ?? null;
 
   const weekdayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -108,7 +105,7 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
             ))}
           {!loading &&
             days.map((day) => {
-              const intensity = day.totalMinutes / maxMinutes;
+              const intensity = day.totalSeconds / maxSeconds;
               const opacity = Math.max(0.12, Math.min(0.95, intensity));
               const selectedCell = selectedDate === day.date;
               return (
@@ -116,7 +113,7 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
                   key={day.date}
                   type="button"
                   onClick={() => setSelectedDate(day.date)}
-                  title={`${shortDateLabel(day.date)} - ${formatMinutesClock(day.totalMinutes)}`}
+                  title={`${shortDateLabel(day.date)} - ${formatClock(day.totalSeconds)}`}
                   className={
                     'aspect-square rounded-[3px] border bg-cta/90 transition-[transform,opacity,border-color] duration-150 hover:scale-[1.03] ' +
                     (selectedCell
@@ -130,7 +127,7 @@ function ActivityCalendarShell({ userId }: { userId: string }) {
         </div>
         <div className="mt-2 rounded-md border border-border/50 bg-background/70 px-2 py-1.5 text-[10px] text-foreground/85">
           {selected
-            ? `${weekdayLabel(selected.date)}, ${shortDateLabel(selected.date)} · ${formatMinutesCompact(selected.totalMinutes)} (${formatMinutesClock(selected.totalMinutes)})`
+            ? `${weekdayLabel(selected.date)}, ${shortDateLabel(selected.date)} · ${formatDurationCompact(selected.totalSeconds)} (${formatClock(selected.totalSeconds)})`
             : 'No activity selected'}
         </div>
       </div>

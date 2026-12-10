@@ -1,21 +1,21 @@
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { redis } from '@/lib/redis';
+import { LEADERBOARD_TTL, redisKeys } from '@/shared/redis-keys';
 import {
   type Period,
-  getDailyKey,
-  getWeeklyKey,
-  getMonthlyKey,
-  getPeriodWindow,
-  getPeriodTtlSeconds,
-} from '@/lib/periods';
+  getStudyDate,
+  periodKey,
+  periodRange,
+  toDbDate,
+} from '@/shared/study-day';
 
 export type { Period };
 
 /** Ordered leaderboard row without user profile (safe to `unstable_cache` — avatars hydrate per request). */
 export type LeaderboardScoreRow = {
   userId: string;
-  totalMinutes: number;
+  totalSeconds: number;
 };
 
 export type LeaderboardEntry = {
@@ -23,22 +23,30 @@ export type LeaderboardEntry = {
   userId: string;
   name: string | null;
   image: string | null;
-  totalMinutes: number;
+  totalSeconds: number;
 };
 
-function compareLeaderboardScores(
-  a: LeaderboardScoreRow,
-  b: LeaderboardScoreRow,
-) {
-  if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
-  return a.userId.localeCompare(b.userId);
-}
+type LeaderboardFilter = {
+  userIds?: string[];
+};
+
+const PERIODS: Period[] = ['daily', 'weekly', 'monthly'];
+
+// only touch a board that is already cached, so a partial one is never created
+const UPDATE_IF_CACHED = `
+if redis.call('exists', KEYS[1]) == 1 then
+  return redis.call('zadd', KEYS[1], ARGV[1], ARGV[2])
+end
+return 0`;
 
 export function normalizeLeaderboardScores(
   scores: LeaderboardScoreRow[],
   limit?: number,
 ): LeaderboardScoreRow[] {
-  const normalized = [...scores].sort(compareLeaderboardScores);
+  const normalized = [...scores].sort(
+    (a, b) =>
+      b.totalSeconds - a.totalSeconds || a.userId.localeCompare(b.userId),
+  );
   return typeof limit === 'number' ? normalized.slice(0, limit) : normalized;
 }
 
@@ -46,135 +54,142 @@ export function normalizeLeaderboardScores(
 export function rankFromLeaderboardEntries(
   entries: LeaderboardEntry[],
   userId: string,
-): { rank: number; totalMinutes: number } | null {
+): { rank: number; totalSeconds: number } | null {
   const idx = entries.findIndex((e) => e.userId === userId);
   if (idx === -1) return null;
-  const row = entries[idx]!;
-  return { rank: idx + 1, totalMinutes: row.totalMinutes };
+  return { rank: idx + 1, totalSeconds: entries[idx]!.totalSeconds };
 }
 
-type LeaderboardFilter = {
-  userIds?: string[];
-};
-
-function lbRedisKey(period: Period, date: Date): string {
-  switch (period) {
-    case 'daily':
-      return `lb:daily:${getDailyKey(date)}`;
-    case 'weekly':
-      return `lb:weekly:${getWeeklyKey(date)}`;
-    case 'monthly':
-      return `lb:monthly:${getMonthlyKey(date)}`;
-  }
+function leaderboardKey(period: Period, studyDate: string) {
+  return redisKeys.leaderboard(period, periodKey(period, studyDate));
 }
 
-async function fromDbScores(
+export async function getScoresFromDb(
   period: Period,
-  now: Date,
-  limit: number,
-  filter?: LeaderboardFilter,
+  studyDate: string,
+  userIds?: string[],
 ): Promise<LeaderboardScoreRow[]> {
-  const { start, end } = getPeriodWindow(period, now);
-  const userIds = filter?.userIds;
   if (userIds && userIds.length === 0) return [];
+  const { from, to } = periodRange(period, studyDate);
 
   const rows = await prisma.dailyStats.groupBy({
     by: ['userId'],
     where: {
-      date: { gte: start, lt: end },
+      studyDate: { gte: toDbDate(from), lt: toDbDate(to) },
       ...(userIds ? { userId: { in: userIds } } : {}),
     },
-    _sum: { totalMinutes: true },
-    orderBy: { _sum: { totalMinutes: 'desc' } },
-    take: limit,
+    _sum: { totalSeconds: true },
   });
 
-  if (!rows.length) return [];
-
   return normalizeLeaderboardScores(
-    rows.map((r) => ({
-      userId: r.userId,
-      totalMinutes: r._sum.totalMinutes ?? 0,
-    })),
-    limit,
+    rows
+      .map((r) => ({
+        userId: r.userId,
+        totalSeconds: r._sum.totalSeconds ?? 0,
+      }))
+      .filter((r) => r.totalSeconds > 0),
   );
 }
 
-async function attachRanksAndUsers(
-  ordered: LeaderboardScoreRow[],
-): Promise<LeaderboardEntry[]> {
-  if (!ordered.length) return [];
-  const normalized = normalizeLeaderboardScores(ordered);
-  const users = await prisma.user.findMany({
-    where: { id: { in: normalized.map((r) => r.userId) } },
-    select: { id: true, name: true, image: true },
-  });
-  const userMap = new Map(users.map((u) => [u.id, u]));
-
-  return normalized.map((r, i) => ({
-    rank: i + 1,
-    userId: r.userId,
-    name: userMap.get(r.userId)?.name ?? null,
-    image: userMap.get(r.userId)?.image ?? null,
-    totalMinutes: r.totalMinutes,
+/** Swaps in a whole board at once so readers never see a partial one. */
+export async function writeLeaderboard(
+  period: Period,
+  studyDate: string,
+  scores: LeaderboardScoreRow[],
+): Promise<void> {
+  if (!redis) return;
+  const key = leaderboardKey(period, studyDate);
+  const [first, ...rest] = scores.map((s) => ({
+    score: s.totalSeconds,
+    member: s.userId,
   }));
+  if (!first) {
+    await redis.del(key);
+    return;
+  }
+  const tmpKey = `${key}:tmp:${crypto.randomUUID()}`;
+  const pipeline = redis.pipeline();
+  pipeline.zadd(tmpKey, first, ...rest);
+  pipeline.expire(tmpKey, LEADERBOARD_TTL[period]);
+  pipeline.rename(tmpKey, key);
+  await pipeline.exec();
 }
 
-async function seedCache(
-  key: string,
-  scores: LeaderboardScoreRow[],
-  ttl: number,
+export async function refreshLeaderboardsFor(
+  userId: string,
+  studyDates: string[],
 ): Promise<void> {
-  if (!redis || !scores.length) return;
-  const [first, ...rest] = scores.map((e) => ({
-    score: e.totalMinutes,
-    member: e.userId,
-  }));
-  const pipe = redis.pipeline();
-  pipe.zadd(key, first, ...rest);
-  pipe.expire(key, ttl);
-  await pipe.exec();
+  const client = redis;
+  if (!client) return;
+  const targets = new Map<string, { period: Period; studyDate: string }>();
+  for (const studyDate of studyDates) {
+    for (const period of PERIODS) {
+      targets.set(leaderboardKey(period, studyDate), { period, studyDate });
+    }
+  }
+
+  await Promise.all(
+    [...targets].map(async ([key, { period, studyDate }]) => {
+      const [score] = await getScoresFromDb(period, studyDate, [userId]);
+      if (!score) return;
+      await client.eval(UPDATE_IF_CACHED, [key], [score.totalSeconds, userId]);
+    }),
+  );
 }
 
 async function getTopScores(
   period: Period,
-  now: Date,
   limit: number,
-  filter: LeaderboardFilter | undefined,
-  options: { seedRedisIfMissing: boolean },
+  filter?: LeaderboardFilter,
 ): Promise<LeaderboardScoreRow[]> {
-  const userIds = filter?.userIds;
-  if (userIds && userIds.length === 0) return [];
-  if (userIds) {
-    return fromDbScores(period, now, limit, filter);
+  const studyDate = getStudyDate(new Date());
+  if (filter?.userIds) {
+    const scores = await getScoresFromDb(period, studyDate, filter.userIds);
+    return scores.slice(0, limit);
   }
 
-  const key = lbRedisKey(period, now);
-
   if (redis) {
-    const raw = (await redis.zrange(key, 0, limit - 1, {
-      rev: true,
-      withScores: true,
-    })) as unknown[];
+    const raw = (await redis.zrange(
+      leaderboardKey(period, studyDate),
+      0,
+      limit - 1,
+      { rev: true, withScores: true },
+    )) as unknown[];
 
     if (raw.length > 0) {
       const pairs: LeaderboardScoreRow[] = [];
       for (let i = 0; i < raw.length; i += 2) {
         pairs.push({
-          userId: raw[i] as string,
-          totalMinutes: Number(raw[i + 1]),
+          userId: String(raw[i]),
+          totalSeconds: Number(raw[i + 1]),
         });
       }
       return normalizeLeaderboardScores(pairs, limit);
     }
   }
 
-  const scores = await fromDbScores(period, now, limit, filter);
-  if (options.seedRedisIfMissing && redis && scores.length) {
-    const ttl = getPeriodTtlSeconds(period, now);
-    await seedCache(key, scores, ttl);
-  }
-  return scores;
+  const scores = await getScoresFromDb(period, studyDate);
+  await writeLeaderboard(period, studyDate, scores);
+  return scores.slice(0, limit);
+}
+
+async function attachRanksAndUsers(
+  ordered: LeaderboardScoreRow[],
+): Promise<LeaderboardEntry[]> {
+  if (!ordered.length) return [];
+  const users = await prisma.user.findMany({
+    where: { id: { in: ordered.map((r) => r.userId) } },
+    select: { id: true, name: true, image: true },
+  });
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return ordered.map((r, i) => ({
+    rank: i + 1,
+    userId: r.userId,
+    name: userMap.get(r.userId)?.name ?? null,
+    image: userMap.get(r.userId)?.image ?? null,
+    totalSeconds: r.totalSeconds,
+  }));
 }
 
 export async function getTopN(
@@ -182,61 +197,26 @@ export async function getTopN(
   limit = 50,
   filter?: LeaderboardFilter,
 ): Promise<LeaderboardEntry[]> {
-  const now = new Date();
-  const scores = await getTopScores(period, now, limit, filter, {
-    seedRedisIfMissing: true,
-  });
-  return attachRanksAndUsers(scores);
-}
-
-async function getAllScoresForPeriod(
-  period: Period,
-  now: Date,
-  filter?: LeaderboardFilter,
-): Promise<LeaderboardScoreRow[]> {
-  const { start, end } = getPeriodWindow(period, now);
-  const userIds = filter?.userIds;
-  if (userIds && userIds.length === 0) return [];
-
-  const rows = await prisma.dailyStats.groupBy({
-    by: ['userId'],
-    where: {
-      date: { gte: start, lt: end },
-      ...(userIds ? { userId: { in: userIds } } : {}),
-    },
-    _sum: { totalMinutes: true },
-  });
-
-  return normalizeLeaderboardScores(
-    rows.map((row) => ({
-      userId: row.userId,
-      totalMinutes: row._sum.totalMinutes ?? 0,
-    })),
-  );
+  return attachRanksAndUsers(await getTopScores(period, limit, filter));
 }
 
 export async function getUserRankAndScore(
   period: Period,
   userId: string,
   filter?: LeaderboardFilter,
-): Promise<{ rank: number; totalMinutes: number } | null> {
-  const now = new Date();
+): Promise<{ rank: number; totalSeconds: number } | null> {
   const userIds = filter?.userIds;
   if (userIds && !userIds.includes(userId)) return null;
-  const scores = await getAllScoresForPeriod(period, now, filter);
+  const scores = await getScoresFromDb(
+    period,
+    getStudyDate(new Date()),
+    userIds,
+  );
   const idx = scores.findIndex((entry) => entry.userId === userId);
   if (idx >= 0) {
-    return { rank: idx + 1, totalMinutes: scores[idx]!.totalMinutes };
+    return { rank: idx + 1, totalSeconds: scores[idx]!.totalSeconds };
   }
-  return { rank: scores.length + 1, totalMinutes: 0 };
-}
-
-async function loadGlobalDailyTop100ScoresForPage(): Promise<
-  LeaderboardScoreRow[]
-> {
-  return getTopScores('daily', new Date(), 100, undefined, {
-    seedRedisIfMissing: true,
-  });
+  return { rank: scores.length + 1, totalSeconds: 0 };
 }
 
 /**
@@ -246,33 +226,12 @@ async function loadGlobalDailyTop100ScoresForPage(): Promise<
 export async function getGlobalDailyLeaderboardTop100Cached(): Promise<
   LeaderboardEntry[]
 > {
-  const studyDay = getDailyKey(new Date());
   const scores = await unstable_cache(
-    loadGlobalDailyTop100ScoresForPage,
-    ['lb-global-daily-top100-scores', studyDay],
-    {
-      revalidate: 30,
-    },
+    () => getTopScores('daily', 100),
+    ['lb-global-daily-top100-seconds', getStudyDate(new Date())],
+    { revalidate: 30 },
   )();
   return attachRanksAndUsers(scores);
 }
 
-export async function bumpLeaderboards(
-  userId: string,
-  durationMin: number,
-  completedAt: Date,
-): Promise<void> {
-  const client = redis;
-  if (!client) return;
-  const periods: Period[] = ['daily', 'weekly', 'monthly'];
-  await Promise.all(
-    periods.map(async (period) => {
-      const key = lbRedisKey(period, completedAt);
-      const ttl = getPeriodTtlSeconds(period, completedAt);
-      await client.zincrby(key, durationMin, userId);
-      await client.expire(key, ttl);
-    }),
-  );
-}
-
-// — leaderboard.ts: Period leaderboards via Redis ZSET with DB fallback/seed. getTopN / rank / bumpLeaderboards after sessions.
+// — leaderboard.ts: Period leaderboards (seconds) via Redis ZSET with DB fallback/seed.

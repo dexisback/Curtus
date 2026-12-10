@@ -1,168 +1,208 @@
-import { prisma } from "@/lib/db";
-import { redis } from "@/lib/redis";
-import { getStudyDayStart, STUDY_DAY_RESET_HOUR_LOCAL } from "@/lib/periods";
-import { bumpLeaderboards } from "@/lib/leaderboard";
-import { bumpStreak } from "@/lib/streak";
-import { buildTimerState, type TimerState } from "@/lib/timer-state";
+import { randomUUID } from 'node:crypto';
 
-/** Matches `server/src/events.ts` live session JSON. */
-export type LiveSessionPayload = {
-  startedAt: string;
-  roomId: string | null;
-};
+import { prisma } from '@/lib/db';
+import { redis } from '@/lib/redis';
+import { finalizeSession, type FinalizeResult } from '@/lib/timer/finalize';
+import { buildTimerState, type TimerState } from '@/lib/timer-state';
+import { DAY_SECONDS_TTL, redisKeys } from '@/shared/redis-keys';
+import { getStudyDate, toDbDate } from '@/shared/study-day';
+import {
+  isTimerStale,
+  lastSeenMs,
+  LIVE_TIMER_TTL_SECONDS,
+  type LiveTimer,
+  type LiveTimerSeen,
+} from '@/shared/timer';
 
-export function liveSessionRedisKey(userId: string): string {
-  return `user:${userId}:liveSession`;
-}
+const UNAVAILABLE = 'Study timer requires Redis in this deployment.';
 
-export function todayMinutesRedisKey(userId: string): string {
-  return `user:${userId}:todayMinutes`;
-}
-
-export function todaySecondsRedisKey(userId: string): string {
-  return `user:${userId}:todaySeconds`;
-}
-
-export async function readTodaySeconds(userId: string): Promise<number> {
-  if (!redis) return 0;
-  const raw = await redis.get<unknown>(todaySecondsRedisKey(userId));
-  const parsed = Number(raw ?? 0);
-  if (Number.isFinite(parsed) && parsed > 0) {
-    return Math.max(0, Math.floor(parsed));
-  }
-  // One-time bootstrap for users who only have legacy minute counters.
-  const legacyMinRaw = await redis.get<unknown>(todayMinutesRedisKey(userId));
-  const legacyMin = Number(legacyMinRaw ?? 0);
-  if (Number.isFinite(legacyMin) && legacyMin > 0) {
-    const seconds = Math.max(0, Math.floor(legacyMin * 60));
-    await redis.set(todaySecondsRedisKey(userId), seconds, {
-      ex: secondsUntilNextFiveAmLocal(),
-    });
-    return seconds;
-  }
-  return 0;
-}
-
-function secondsUntilNextFiveAmLocal(now = new Date()): number {
-  const nextReset = new Date(now);
-  nextReset.setHours(STUDY_DAY_RESET_HOUR_LOCAL, 0, 0, 0);
-  if (now >= nextReset) nextReset.setDate(nextReset.getDate() + 1);
-  return Math.max(1, Math.ceil((nextReset.getTime() - now.getTime()) / 1000));
-}
-
-export async function finalizeLiveStudySession(
+export async function readTodaySeconds(
   userId: string,
-  live: LiveSessionPayload,
-): Promise<{ durationMin: number; durationSec: number; lifetimeFocusMinutes: number }> {
-  const completedAt = new Date();
-  const startedAt = new Date(live.startedAt);
-  const durationSec = Math.max(1, Math.floor((completedAt.getTime() - startedAt.getTime()) / 1_000));
-  const durationMin = Math.max(1, Math.floor(durationSec / 60));
-  const studyDayStart = getStudyDayStart(completedAt);
-  const roomId = live.roomId ?? null;
+  studyDate = getStudyDate(new Date()),
+): Promise<number> {
+  const key = redisKeys.daySeconds(userId, studyDate);
+  const cached = await redis?.get<number>(key);
+  if (cached !== null && cached !== undefined) return Number(cached);
 
-  const [, updatedUser] = await prisma.$transaction([
-    prisma.focusSession.create({
-      data: {
-        userId,
-        roomId,
-        durationMin,
-        completedAt,
-      },
-    }),
-    prisma.user.update({
-      where: { id: userId },
-      data: { lifetimeFocusMinutes: { increment: durationMin } },
-    }),
-    prisma.dailyStats.upsert({
-      where: { userId_date: { userId, date: studyDayStart } },
-      update: { totalMinutes: { increment: durationMin } },
-      create: { userId, date: studyDayStart, totalMinutes: durationMin },
-    }),
-  ]);
-
-  if (redis) {
-    await redis.incrby(todayMinutesRedisKey(userId), durationMin);
-    await redis.incrby(todaySecondsRedisKey(userId), durationSec);
-    await redis.expire(todayMinutesRedisKey(userId), secondsUntilNextFiveAmLocal());
-    await redis.expire(todaySecondsRedisKey(userId), secondsUntilNextFiveAmLocal());
-  }
-
-  await bumpLeaderboards(userId, durationMin, completedAt);
-  await bumpStreak(userId, completedAt);
-
-  return { durationMin, durationSec, lifetimeFocusMinutes: updatedUser.lifetimeFocusMinutes };
+  const row = await prisma.dailyStats.findUnique({
+    where: {
+      userId_studyDate: { userId, studyDate: toDbDate(studyDate) },
+    },
+    select: { totalSeconds: true },
+  });
+  const seconds = row?.totalSeconds ?? 0;
+  await redis?.set(key, seconds, { ex: DAY_SECONDS_TTL });
+  return seconds;
 }
 
-const LIVE_SESSION_TTL_SEC = 12 * 60 * 60;
-
-async function takeLiveSession(userId: string): Promise<LiveSessionPayload | null> {
+export async function readLiveTimer(
+  userId: string,
+): Promise<{ live: LiveTimer; seen: LiveTimerSeen | null } | null> {
   if (!redis) return null;
-  const key = liveSessionRedisKey(userId);
-  const stale = await redis.get<LiveSessionPayload>(key);
-  if (!stale) return null;
-  await redis.del(key);
-  return stale;
+  const [live, seen] = await Promise.all([
+    redis.get<LiveTimer>(redisKeys.liveTimer(userId)),
+    redis.get<LiveTimerSeen>(redisKeys.liveTimerSeen(userId)),
+  ]);
+  return live ? { live, seen } : null;
 }
 
-export async function startLiveStudySession(userId: string): Promise<{ startedAt: string } | { error: string }> {
-  if (!redis) {
-    return { error: "Study timer requires Redis in this deployment." };
-  }
+/** Claims the live session atomically, then saves it. Puts it back if saving fails. */
+async function closeLiveTimer(
+  userId: string,
+  endedAtFor: (live: LiveTimer, seen: LiveTimerSeen | null) => Date,
+): Promise<FinalizeResult | null> {
+  if (!redis) return null;
+  const liveKey = redisKeys.liveTimer(userId);
+  const live = await redis.getdel<LiveTimer>(liveKey);
+  if (!live) return null;
 
-  const key = liveSessionRedisKey(userId);
-  const stale = await takeLiveSession(userId);
-  if (stale) {
-    try {
-      await finalizeLiveStudySession(userId, stale);
-    } catch (e) {
-      console.error("[study-live-session] failed to finalize stale session", e);
-    }
+  try {
+    const stored = await redis.get<LiveTimerSeen>(
+      redisKeys.liveTimerSeen(userId),
+    );
+    const seen = stored?.sessionId === live.sessionId ? stored : null;
+    const result = await finalizeSession({
+      userId,
+      sessionId: live.sessionId,
+      startedAt: new Date(live.startedAt),
+      endedAt: endedAtFor(live, seen),
+      roomId: seen?.roomId ?? live.roomId,
+    });
+    await Promise.all([
+      redis.del(redisKeys.liveTimerSeen(userId)),
+      redis.srem(redisKeys.liveTimerUsers, userId),
+    ]);
+    return result;
+  } catch (error) {
+    await redis.set(liveKey, live, { nx: true, ex: LIVE_TIMER_TTL_SECONDS });
+    throw error;
   }
-
-  const startedAt = new Date().toISOString();
-  const payload: LiveSessionPayload = { startedAt, roomId: null };
-  await redis.set(key, payload, { ex: LIVE_SESSION_TTL_SEC });
-  return { startedAt };
 }
 
+/** Ends a session whose heartbeats stopped, counting time up to the last one. */
+export async function endStaleSession(userId: string): Promise<boolean> {
+  const current = await readLiveTimer(userId);
+  if (!current || !isTimerStale(current.live, current.seen)) return false;
+  const closed = await closeLiveTimer(
+    userId,
+    (live, seen) => new Date(lastSeenMs(live, seen)),
+  );
+  return closed !== null;
+}
+
+async function memberRoomId(
+  userId: string,
+  roomId: string | null,
+): Promise<string | null> {
+  if (!roomId) return null;
+  const membership = await prisma.roomMember.findUnique({
+    where: { userId_roomId: { userId, roomId } },
+    select: { roomId: true },
+  });
+  return membership?.roomId ?? null;
+}
+
+/** Starting while already running keeps the running session. */
+export async function startLiveStudySession(
+  userId: string,
+  requestedRoomId: string | null = null,
+): Promise<{ ok: true } | { error: string }> {
+  if (!redis) return { error: UNAVAILABLE };
+  await endStaleSession(userId);
+
+  const live: LiveTimer = {
+    sessionId: randomUUID(),
+    startedAt: new Date().toISOString(),
+    roomId: await memberRoomId(userId, requestedRoomId),
+  };
+  const created = await redis.set(redisKeys.liveTimer(userId), live, {
+    nx: true,
+    ex: LIVE_TIMER_TTL_SECONDS,
+  });
+
+  if (created) {
+    const seen: LiveTimerSeen = {
+      sessionId: live.sessionId,
+      at: live.startedAt,
+      roomId: live.roomId,
+    };
+    await Promise.all([
+      redis.set(redisKeys.liveTimerSeen(userId), seen, {
+        ex: LIVE_TIMER_TTL_SECONDS,
+      }),
+      redis.sadd(redisKeys.liveTimerUsers, userId),
+    ]);
+  }
+  return { ok: true };
+}
+
+/** `endedAt` lets the client trim idle time; it can never extend a session. */
 export async function stopLiveStudySession(
   userId: string,
-): Promise<{ durationSec: number; durationMin: number; lifetimeFocusMinutes: number } | { error: string }> {
-  if (!redis) {
-    return { error: "Study timer requires Redis in this deployment." };
-  }
-
-  const live = await takeLiveSession(userId);
-  if (!live) {
-    return { error: "No active session." };
-  }
-
-  return finalizeLiveStudySession(userId, live);
+  options: { endedAt?: Date } = {},
+): Promise<FinalizeResult | { error: string }> {
+  if (!redis) return { error: UNAVAILABLE };
+  const now = Date.now();
+  const result = await closeLiveTimer(userId, (live, seen) => {
+    const requested = options.endedAt?.getTime() ?? now;
+    const latest = isTimerStale(live, seen, now) ? lastSeenMs(live, seen) : now;
+    return new Date(Math.min(requested, latest));
+  });
+  return result ?? { saved: false, durationSec: 0 };
 }
 
-export async function readLiveStudySession(userId: string): Promise<LiveSessionPayload | null> {
-  if (!redis) return null;
-  return redis.get<LiveSessionPayload>(liveSessionRedisKey(userId));
+export async function heartbeatLiveStudySession(
+  userId: string,
+  sessionId: string,
+  requestedRoomId: string | null,
+): Promise<{ active: boolean; endedReason?: 'stale' }> {
+  if (!redis) return { active: false };
+  if (await endStaleSession(userId)) {
+    return { active: false, endedReason: 'stale' };
+  }
+  const current = await readLiveTimer(userId);
+  if (!current || current.live.sessionId !== sessionId) {
+    return { active: false };
+  }
+
+  const { live, seen } = current;
+  const knownRoomId =
+    (seen?.sessionId === sessionId ? seen.roomId : null) ?? live.roomId;
+  // leaving a room keeps the session attributed to it
+  const roomId =
+    requestedRoomId && requestedRoomId !== knownRoomId
+      ? ((await memberRoomId(userId, requestedRoomId)) ?? knownRoomId)
+      : knownRoomId;
+
+  const next: LiveTimerSeen = {
+    sessionId,
+    at: new Date().toISOString(),
+    roomId,
+  };
+  await redis.set(redisKeys.liveTimerSeen(userId), next, {
+    ex: LIVE_TIMER_TTL_SECONDS,
+  });
+  return { active: true };
 }
 
 export async function readTimerState(userId: string): Promise<TimerState> {
   if (!redis) {
     return buildTimerState({
-      active: false,
-      startedAt: null,
+      live: null,
       todaySeconds: 0,
       redisAvailable: false,
     });
   }
-  const [live, todaySeconds] = await Promise.all([
-    readLiveStudySession(userId),
+  const endedStale = await endStaleSession(userId);
+  const [current, todaySeconds] = await Promise.all([
+    readLiveTimer(userId),
     readTodaySeconds(userId),
   ]);
   return buildTimerState({
-    active: live !== null,
-    startedAt: live?.startedAt ?? null,
+    live: current?.live ?? null,
     todaySeconds,
-    redisAvailable: true,
+    endedReason: endedStale ? 'stale' : undefined,
   });
 }
+
+// — study-live-session.ts: live study timer in Redis: start, heartbeat, stop, stale cleanup.

@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { prisma } from "@/lib/db";
-import { requireApiSession, withApi } from "@/lib/api-session";
-import { limiters, enforce } from "@/lib/ratelimit";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { prisma } from '@/lib/db';
+import { requireApiSession, withApi } from '@/lib/api-session';
+import { limiters, enforce } from '@/lib/ratelimit';
 
 const querySchema = z.object({
   cursor: z.string().optional(),
@@ -16,20 +16,26 @@ export const GET = withApi(async (request: Request) => {
   const url = new URL(request.url);
 
   const parsed = querySchema.safeParse({
-    cursor: url.searchParams.get("cursor") ?? undefined,
-    limit: url.searchParams.get("limit") ?? undefined,
-    roomCode: url.searchParams.get("roomCode") ?? undefined,
+    cursor: url.searchParams.get('cursor') ?? undefined,
+    limit: url.searchParams.get('limit') ?? undefined,
+    roomCode: url.searchParams.get('roomCode') ?? undefined,
   });
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid query params", issues: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid query params', issues: parsed.error.flatten() },
+      { status: 400 },
+    );
   }
 
   const { cursor, limit, roomCode } = parsed.data;
 
   let roomId: string | undefined;
   if (roomCode) {
-    const room = await prisma.room.findUnique({ where: { code: roomCode }, select: { id: true } });
+    const room = await prisma.room.findUnique({
+      where: { code: roomCode },
+      select: { id: true },
+    });
     if (!room) return NextResponse.json({ items: [], nextCursor: null });
     roomId = room.id;
   }
@@ -51,16 +57,20 @@ export const GET = withApi(async (request: Request) => {
         ? {
             OR: [
               { completedAt: { lt: cursorFilter.completedAt } },
-              { completedAt: cursorFilter.completedAt, id: { lt: cursorFilter.id } },
+              {
+                completedAt: cursorFilter.completedAt,
+                id: { lt: cursorFilter.id },
+              },
             ],
           }
         : {}),
     },
-    orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+    orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
     take: limit + 1,
     select: {
       id: true,
       durationMin: true,
+      durationSec: true,
       completedAt: true,
       room: { select: { code: true, name: true } },
     },
@@ -73,7 +83,7 @@ export const GET = withApi(async (request: Request) => {
   return NextResponse.json({
     items: page.map((s) => ({
       id: s.id,
-      durationMin: s.durationMin,
+      durationSec: s.durationSec || s.durationMin * 60,
       completedAt: s.completedAt.toISOString(),
       roomCode: s.room?.code ?? null,
       roomName: s.room?.name ?? null,

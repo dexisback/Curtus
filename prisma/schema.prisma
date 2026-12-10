@@ -63,6 +63,7 @@ model User {
   bio                  String?
   /// Denormalized sum of completed session minutes; keep in sync when logging FocusSession.
   lifetimeFocusMinutes Int      @default(0)
+  lifetimeFocusSeconds Int      @default(0)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -146,11 +147,13 @@ enum MemberRole {
   MEMBER
 }
 
-/// One completed timer session; daily / weekly / monthly leaderboards aggregate by completedAt; lifetime uses User.lifetimeFocusMinutes + sum(rows).
+/// One completed timer session. `id` is the live session id, so saving twice is rejected.
 model FocusSession {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   durationMin Int
-  completedAt DateTime @default(now())
+  durationSec Int       @default(0)
+  startedAt   DateTime?
+  completedAt DateTime  @default(now())
 
   userId String
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -161,25 +164,31 @@ model FocusSession {
   @@map("focus_sessions")
 }
 
+/// Totals per study day (05:00 IST to 05:00 IST). `date` is kept at studyDate 05:00Z.
 model DailyStats {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   date         DateTime
-  totalMinutes Int      @default(0)
+  studyDate    DateTime? @db.Date
+  totalMinutes Int       @default(0)
+  totalSeconds Int       @default(0)
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
+  @@unique([userId, studyDate])
   @@index([userId, date])
   @@index([date, userId])
+  @@index([studyDate, userId])
   @@map("daily_stats")
 }
 
 model Streak {
-  userId         String    @id
-  currentStreak  Int       @default(0)
-  longestStreak  Int       @default(0)
-  lastActiveDate DateTime?
+  userId              String    @id
+  currentStreak       Int       @default(0)
+  longestStreak       Int       @default(0)
+  lastActiveDate      DateTime?
+  lastActiveStudyDate DateTime? @db.Date
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

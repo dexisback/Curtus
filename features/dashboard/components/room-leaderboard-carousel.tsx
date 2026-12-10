@@ -12,8 +12,7 @@ export type RoomTimerMember = {
   initials: string;
   active: boolean;
   startedAtIso: string;
-  todayMinutes: number;
-  todaySeconds?: number;
+  todaySeconds: number;
 };
 
 export type RoomTimerBoard = {
@@ -114,7 +113,7 @@ export default function RoomLeaderboardCarousel({
       const aSec = a.active ? elapsedSeconds(a.startedAtIso, nowMs) : 0;
       const bSec = b.active ? elapsedSeconds(b.startedAtIso, nowMs) : 0;
       if (aSec !== bSec) return bSec - aSec;
-      return b.todayMinutes - a.todayMinutes;
+      return b.todaySeconds - a.todaySeconds;
     });
   }, [current, nowMs]);
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import ThemeToggle from '@/components/theme-toggle';
-import { Bell, Pencil, Settings, User } from 'lucide-react';
+import { Bell, Clock, Pencil, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { SerializedUserSettings } from '@/lib/user-settings';
 import AvatarCropModal, {
@@ -496,6 +496,39 @@ export default function SettingsClient({
               }
             />
           </div>
+        </div>
+
+        <div
+          className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] rounded-2xl border border-border/50 p-5
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+        >
+          <SectionHeader
+            icon={Clock}
+            title="Study day"
+            description="When your daily study time resets"
+          />
+          <SettingRow
+            label="Timezone"
+            description="All study time resets at 5 AM IST. Timezones coming soon."
+            control={
+              <span className="flex flex-col items-end gap-1">
+                <span className="rounded-full border border-border/60 bg-muted/50 px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  Coming soon
+                </span>
+                <select
+                  disabled
+                  aria-disabled="true"
+                  aria-label="Timezone"
+                  defaultValue="Asia/Kolkata"
+                  className="max-w-[11.5rem] cursor-not-allowed rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground opacity-60"
+                >
+                  <option value="Asia/Kolkata">
+                    Asia/Kolkata (IST, UTC+5:30)
+                  </option>
+                </select>
+              </span>
+            }
+          />
         </div>
 
         <div

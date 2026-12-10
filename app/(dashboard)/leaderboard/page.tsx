@@ -2,10 +2,10 @@ import {
   getGlobalDailyLeaderboardTop100Cached,
   getUserRankAndScore,
   rankFromLeaderboardEntries,
-} from "@/lib/leaderboard";
-import { getServerSession } from "@/lib/session";
-import { prisma } from "@/lib/db";
-import LeaderboardClient from "./leaderboard-client";
+} from '@/lib/leaderboard';
+import { getServerSession } from '@/lib/session';
+import { prisma } from '@/lib/db';
+import LeaderboardClient from './leaderboard-client';
 
 export default async function LeaderboardPage() {
   const [session, initialEntries] = await Promise.all([
@@ -13,17 +13,22 @@ export default async function LeaderboardPage() {
     getGlobalDailyLeaderboardTop100Cached(),
   ]);
 
-  let initialMe: { rank: number; totalMinutes: number } | null = null;
+  let initialMe: { rank: number; totalSeconds: number } | null = null;
   let rooms: { id: string; name: string }[] = [];
   let currentUserName: string | null = session?.user.name ?? null;
   let currentUserImage: string | null = session?.user.image ?? null;
   if (session) {
-    const fromList = rankFromLeaderboardEntries(initialEntries, session.user.id);
+    const fromList = rankFromLeaderboardEntries(
+      initialEntries,
+      session.user.id,
+    );
     const [meFallback, memberships, latestUser] = await Promise.all([
-      fromList ? Promise.resolve(null) : getUserRankAndScore("daily", session.user.id),
+      fromList
+        ? Promise.resolve(null)
+        : getUserRankAndScore('daily', session.user.id),
       prisma.roomMember.findMany({
         where: { userId: session.user.id },
-        orderBy: { joinedAt: "desc" },
+        orderBy: { joinedAt: 'desc' },
         select: { room: { select: { id: true, name: true } } },
       }),
       prisma.user.findUnique({

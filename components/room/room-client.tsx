@@ -107,7 +107,6 @@ export default function RoomClient({
   const [members] = useState<Member[]>(initialMembers);
   const [studyingUserIds, setStudyingUserIds] = useState<string[]>([]);
   const [videoEnabledUserIds, setVideoEnabledUserIds] = useState<string[]>([]);
-  const [todayMinutes, setTodayMinutes] = useState<Record<string, number>>({});
   const [todaySeconds, setTodaySeconds] = useState<Record<string, number>>({});
   const [sessionStartedAt, setSessionStartedAt] = useState<
     Record<string, string | null>
@@ -187,14 +186,12 @@ export default function RoomClient({
       memberIds: string[];
       studyingUserIds: string[];
       videoEnabledUserIds: string[];
-      todayMinutes: Record<string, number>;
       todaySeconds: Record<string, number>;
       sessionStartedAt: Record<string, string | null>;
     }) => {
       if (payload.roomId !== roomId) return;
       setStudyingUserIds(payload.studyingUserIds);
       setVideoEnabledUserIds(payload.videoEnabledUserIds);
-      setTodayMinutes(payload.todayMinutes);
       setTodaySeconds(payload.todaySeconds);
       setSessionStartedAt(payload.sessionStartedAt);
     };
@@ -270,7 +267,6 @@ export default function RoomClient({
           studyingSet.has(m.id) && sessionStartedAt[m.id]
             ? sessionStartedAt[m.id]!
             : new Date(0).toISOString(),
-        todayMinutes: todayMinutes[m.id] ?? 0,
         todaySeconds: todaySeconds[m.id] ?? 0,
       })),
     };
@@ -281,7 +277,6 @@ export default function RoomClient({
     members,
     studyingUserIds,
     sessionStartedAt,
-    todayMinutes,
     todaySeconds,
   ]);
 

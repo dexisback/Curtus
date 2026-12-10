@@ -26,21 +26,21 @@ const RANK_COLORS: Record<number, string> = {
   3: 'oklch(0.60 0.09 45)',
 };
 
-function pseudoRankFromMinutes(minutes: number): number {
-  if (minutes >= 100) return 1;
-  if (minutes >= 80) return 2;
+function pseudoRank(seconds: number): number {
+  if (seconds >= 100 * 60) return 1;
+  if (seconds >= 80 * 60) return 2;
   return 3;
 }
 
 function toProfileUser(u: RoomTimerBoard['members'][number]): ProfileModalUser {
-  const pseudoRank = pseudoRankFromMinutes(u.todayMinutes);
+  const rank = pseudoRank(u.todaySeconds);
   return {
     id: u.id,
     name: u.name,
     initials: u.initials,
-    rank: pseudoRank,
-    hours: u.todayMinutes / 60,
-    accentColor: RANK_COLORS[pseudoRank] ?? 'oklch(0.62 0.06 75)',
+    rank,
+    hours: u.todaySeconds / 3600,
+    accentColor: RANK_COLORS[rank] ?? 'oklch(0.62 0.06 75)',
   };
 }
 

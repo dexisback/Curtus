@@ -1,27 +1,36 @@
-import { getDailyKey } from "@/lib/periods";
+import { getStudyDate } from '@/shared/study-day';
+import type { LiveTimer } from '@/shared/timer';
 
 export type TimerState = {
   active: boolean;
+  sessionId: string | null;
   startedAt: string | null;
   todaySeconds: number;
   dayKey: string;
   redisAvailable: boolean;
+  endedReason?: 'stale';
 };
 
-export function buildTimerState(params: {
-  active: boolean;
-  startedAt: string | null;
+export function buildTimerState({
+  live,
+  todaySeconds,
+  redisAvailable = true,
+  endedReason,
+  now = new Date(),
+}: {
+  live: LiveTimer | null;
   todaySeconds: number;
   redisAvailable?: boolean;
+  endedReason?: 'stale';
   now?: Date;
 }): TimerState {
-  const now = params.now ?? new Date();
   return {
-    active: params.active,
-    startedAt: params.startedAt,
-    todaySeconds: Math.max(0, Math.floor(params.todaySeconds)),
-    dayKey: getDailyKey(now),
-    redisAvailable: params.redisAvailable !== false,
+    active: live !== null,
+    sessionId: live?.sessionId ?? null,
+    startedAt: live?.startedAt ?? null,
+    todaySeconds: Math.max(0, Math.floor(todaySeconds)),
+    dayKey: getStudyDate(now),
+    redisAvailable,
+    ...(endedReason ? { endedReason } : {}),
   };
 }
-

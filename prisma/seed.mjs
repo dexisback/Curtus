@@ -197,6 +197,8 @@ async function main() {
           userId: user.id,
           roomId: room?.id ?? null,
           durationMin,
+          durationSec: durationMin * 60,
+          startedAt: started,
           completedAt,
         });
 
@@ -217,13 +219,18 @@ async function main() {
           data: {
             userId: user.id,
             date: new Date(`${day}T05:00:00Z`),
+            studyDate: new Date(`${day}T00:00:00Z`),
             totalMinutes: minutes,
+            totalSeconds: minutes * 60,
           },
         });
       }
       await prisma.user.update({
         where: { id: user.id },
-        data: { lifetimeFocusMinutes: perUserMinutes.get(user.id) ?? 0 },
+        data: {
+          lifetimeFocusMinutes: perUserMinutes.get(user.id) ?? 0,
+          lifetimeFocusSeconds: (perUserMinutes.get(user.id) ?? 0) * 60,
+        },
       });
 
       const streak = computeStreak([...byDay.keys()]);
