@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import {
   getGlobalDailyLeaderboardTop100Cached,
   getUserRankAndScore,
@@ -8,6 +9,7 @@ import { prisma } from '@/lib/db';
 import LeaderboardClient from './leaderboard-client';
 
 export default async function LeaderboardPage() {
+  await connection(); // per request only: the build must not query the database
   const [session, initialEntries] = await Promise.all([
     getServerSession(),
     getGlobalDailyLeaderboardTop100Cached(),
