@@ -1,13 +1,14 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { requireApiSession, withApi } from "@/lib/api-session";
-import { parseRequestJson } from "@/lib/api";
-import { limiters, enforce } from "@/lib/ratelimit";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireApiSession, withApi } from '@/lib/api-session';
+import { parseRequestJson } from '@/lib/api';
+import { limiters, enforce } from '@/lib/ratelimit';
 import {
+  heartbeatLiveStudySession,
   readTimerState,
   startLiveStudySession,
   stopLiveStudySession,
-} from "@/lib/study-live-session";
+} from '@/lib/study-live-session';
 
 export const GET = withApi(async () => {
   const session = await requireApiSession();
@@ -16,44 +17,58 @@ export const GET = withApi(async () => {
   return NextResponse.json({ timer });
 });
 
-const postSchema = z.object({
-  action: z.enum(["start", "stop"]),
-});
+const roomId = z.string().min(1).max(64).nullish();
+
+const postSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('start'), roomId }),
+  z.object({
+    action: z.literal('stop'),
+    endedAt: z.iso.datetime().optional(),
+  }),
+  z.object({
+    action: z.literal('heartbeat'),
+    sessionId: z.string().min(1).max(64),
+    roomId,
+  }),
+]);
 
 export const POST = withApi(async (request: Request) => {
   const session = await requireApiSession();
-  await enforce(limiters.studyTimer, session.user.id);
+  const userId = session.user.id;
 
   const parsed = await parseRequestJson(request, postSchema);
   if (!parsed.success) return parsed.response;
+  const body = parsed.data;
 
-  if (parsed.data.action === "start") {
-    const result = await startLiveStudySession(session.user.id);
-    if ("error" in result) {
+  if (body.action === 'heartbeat') {
+    await enforce(limiters.timerHeartbeat, userId);
+    const beat = await heartbeatLiveStudySession(
+      userId,
+      body.sessionId,
+      body.roomId ?? null,
+    );
+    return NextResponse.json({ ok: true, ...beat });
+  }
+
+  await enforce(limiters.studyTimer, userId);
+
+  if (body.action === 'start') {
+    const result = await startLiveStudySession(userId, body.roomId ?? null);
+    if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: 503 });
     }
-    const timer = await readTimerState(session.user.id);
-    return NextResponse.json({
-      ok: true,
-      timer,
-    });
+    const timer = await readTimerState(userId);
+    return NextResponse.json({ ok: true, timer });
   }
 
-  const stopped = await stopLiveStudySession(session.user.id);
-  if ("error" in stopped) {
-    return NextResponse.json({ error: stopped.error }, { status: 400 });
-  }
-  const timer = await readTimerState(session.user.id);
-
-  return NextResponse.json({
-    ok: true,
-    timer,
-    session: {
-      durationSec: stopped.durationSec,
-      durationMin: stopped.durationMin,
-      lifetimeFocusMinutes: stopped.lifetimeFocusMinutes,
-    },
+  const stopped = await stopLiveStudySession(userId, {
+    endedAt: body.endedAt ? new Date(body.endedAt) : undefined,
   });
+  if ('error' in stopped) {
+    return NextResponse.json({ error: stopped.error }, { status: 503 });
+  }
+  const timer = await readTimerState(userId);
+  return NextResponse.json({ ok: true, timer, session: stopped });
 });
 
-// — GET: active solo study timer from Redis; POST: start/stop (matches Socket.IO live session key).
+// — GET: timer state; POST: start / heartbeat / stop.

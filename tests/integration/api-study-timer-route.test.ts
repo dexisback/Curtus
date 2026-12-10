@@ -6,6 +6,7 @@ const parseRequestJsonMock = vi.fn();
 const readTimerStateMock = vi.fn();
 const startLiveStudySessionMock = vi.fn();
 const stopLiveStudySessionMock = vi.fn();
+const heartbeatMock = vi.fn();
 
 vi.mock('@/lib/api-session', () => ({
   requireApiSession: requireApiSessionMock,
@@ -14,7 +15,11 @@ vi.mock('@/lib/api-session', () => ({
 }));
 
 vi.mock('@/lib/ratelimit', () => ({
-  limiters: { sessionsRead: 'sessionsRead', studyTimer: 'studyTimer' },
+  limiters: {
+    sessionsRead: 'sessionsRead',
+    studyTimer: 'studyTimer',
+    timerHeartbeat: 'timerHeartbeat',
+  },
   enforce: enforceMock,
 }));
 
@@ -26,6 +31,7 @@ vi.mock('@/lib/study-live-session', () => ({
   readTimerState: readTimerStateMock,
   startLiveStudySession: startLiveStudySessionMock,
   stopLiveStudySession: stopLiveStudySessionMock,
+  heartbeatLiveStudySession: heartbeatMock,
 }));
 
 describe('/api/study-timer route', () => {
@@ -67,9 +73,8 @@ describe('/api/study-timer route', () => {
       data: { action: 'stop' },
     });
     stopLiveStudySessionMock.mockResolvedValueOnce({
+      saved: true,
       durationSec: 15,
-      durationMin: 1,
-      lifetimeFocusMinutes: 123,
     });
     readTimerStateMock.mockResolvedValueOnce({
       active: false,
@@ -95,11 +100,25 @@ describe('/api/study-timer route', () => {
         dayKey: '2026-01-01',
         redisAvailable: true,
       },
-      session: {
-        durationSec: 15,
-        durationMin: 1,
-        lifetimeFocusMinutes: 123,
-      },
+      session: { saved: true, durationSec: 15 },
     });
+  });
+
+  it('POST heartbeat uses its own rate limit and passes the room', async () => {
+    parseRequestJsonMock.mockResolvedValueOnce({
+      success: true,
+      data: { action: 'heartbeat', sessionId: 's-1', roomId: 'room-1' },
+    });
+    heartbeatMock.mockResolvedValueOnce({ active: true });
+
+    const route = await import('../../app/api/study-timer/route');
+    const res = await route.POST(
+      new Request('http://localhost/api/study-timer', { method: 'POST' }),
+      {},
+    );
+
+    await expect(res.json()).resolves.toEqual({ ok: true, active: true });
+    expect(heartbeatMock).toHaveBeenCalledWith('user-1', 's-1', 'room-1');
+    expect(enforceMock).toHaveBeenCalledWith('timerHeartbeat', 'user-1');
   });
 });

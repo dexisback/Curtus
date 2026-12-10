@@ -6,6 +6,7 @@ import { ChevronDown, Trophy } from 'lucide-react';
 import { useStudyTimer } from '@/components/study-timer-provider';
 import type { LeaderboardEntry, Period } from '@/lib/leaderboard';
 import { computeSelfTimerTotalSeconds } from '@/lib/timer-sync';
+import { formatClock } from '@/lib/study-time-format';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 import ProfileModal, {
   type ProfileModalUser,
@@ -30,25 +31,9 @@ function getInitials(name: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function formatMin(min: number): string {
-  if (min <= 0) return '00:00';
-  if (min < 60) return `${String(min).padStart(2, '0')}:00`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${h}h ${m}m`;
-}
-
-function formatSeconds(totalSeconds: number): string {
-  const clamped = Math.max(0, Math.floor(totalSeconds));
-  const hh = Math.floor(clamped / 3600);
-  const mm = Math.floor((clamped % 3600) / 60);
-  const ss = clamped % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
-
 type Props = {
   initialEntries: LeaderboardEntry[];
-  initialMe: { rank: number; totalMinutes: number } | null;
+  initialMe: { rank: number; totalSeconds: number } | null;
   currentUserId: string | null;
   currentUserName: string | null;
   currentUserImage: string | null;
@@ -56,7 +41,7 @@ type Props = {
 };
 
 function toProfileUser(e: LeaderboardEntry): ProfileModalUser {
-  const hours = e.totalMinutes / 60;
+  const hours = e.totalSeconds / 3600;
   return {
     id: e.userId,
     name: e.name ?? 'Unknown',
@@ -80,7 +65,7 @@ export default function LeaderboardClient({
   const [period, setPeriod] = useState<Period>('daily');
   const [roomId, setRoomId] = useState<string>(rooms[0]?.id ?? '');
   const [entries, setEntries] = useState<LeaderboardEntry[]>(initialEntries);
-  const [me, setMe] = useState<{ rank: number; totalMinutes: number } | null>(
+  const [me, setMe] = useState<{ rank: number; totalSeconds: number } | null>(
     initialMe,
   );
   const [isPending, startTransition] = useTransition();
@@ -123,7 +108,7 @@ export default function LeaderboardClient({
           if (!res.ok) return;
           const data = (await res.json()) as {
             entries: LeaderboardEntry[];
-            me: { rank: number; totalMinutes: number } | null;
+            me: { rank: number; totalSeconds: number } | null;
           };
           setEntries(data.entries);
           setMe(data.me);
@@ -195,13 +180,15 @@ export default function LeaderboardClient({
           userId: currentUserId,
           name: 'You',
           image: currentUserImage,
-          totalMinutes: me.totalMinutes,
+          totalSeconds: me.totalSeconds,
           isSelf: true,
         }
       : null;
+  // week and month totals come from the server; add whatever is running now
   const liveSelfSeconds = computeSelfTimerTotalSeconds({
     active,
-    todaySeconds,
+    todaySeconds:
+      period === 'daily' ? todaySeconds : (me?.totalSeconds ?? todaySeconds),
     elapsedSeconds,
   });
 
@@ -330,9 +317,7 @@ export default function LeaderboardClient({
                     {currentUserName ?? 'You'}
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                    {active
-                      ? formatSeconds(liveSelfSeconds)
-                      : formatSeconds(todaySeconds)}
+                    {formatClock(liveSelfSeconds)}
                   </span>
                 </div>
               </div>
@@ -439,11 +424,9 @@ export default function LeaderboardClient({
                           </span>
 
                           <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                            {isMe
-                              ? active
-                                ? formatSeconds(liveSelfSeconds)
-                                : formatSeconds(todaySeconds)
-                              : formatMin(entry.totalMinutes)}
+                            {formatClock(
+                              isMe ? liveSelfSeconds : entry.totalSeconds,
+                            )}
                           </span>
                         </m.button>
                       </m.li>
@@ -487,9 +470,7 @@ export default function LeaderboardClient({
                     You
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                    {active
-                      ? formatSeconds(liveSelfSeconds)
-                      : formatSeconds(todaySeconds)}
+                    {formatClock(liveSelfSeconds)}
                   </span>
                 </div>
               </div>

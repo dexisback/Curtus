@@ -1,8 +1,10 @@
+const VERCEL_SUFFIX = '.vercel.app';
+
 function stripAuthOrigin(u: string | undefined): string {
   return (u ?? '').trim().replace(/\/$/, '');
 }
 
-function splitCorsOrigins(raw: string | undefined): string[] {
+function splitList(raw: string | undefined): string[] {
   if (!raw) return [];
   return raw
     .split(',')
@@ -17,8 +19,8 @@ export function getSocketCorsOrigins(): string[] {
     if (o) set.add(o);
   };
 
-  // Optional explicit override (comma-separated) for deployments.
-  for (const o of splitCorsOrigins(process.env.CORS_ORIGINS)) add(o);
+  for (const o of splitList(process.env.SOCKET_ALLOWED_ORIGINS)) add(o);
+  for (const o of splitList(process.env.CORS_ORIGINS)) add(o);
 
   add(process.env.BETTER_AUTH_URL_LOCAL);
   add(process.env.BETTER_AUTH_TUNNEL_URL);
@@ -35,10 +37,46 @@ export function getSocketCorsOrigins(): string[] {
   const list = [...set].filter(Boolean);
   if (list.length === 0) {
     throw new Error(
-      'Set BETTER_AUTH_URL_LOCAL and NEXT_PUBLIC_APP_URL_LOCAL (and tunnel URLs when needed).',
+      'Set SOCKET_ALLOWED_ORIGINS or BETTER_AUTH_URL for the socket server.',
     );
   }
   return list;
 }
 
-// — auth-urls.ts: Socket CORS allowlist from *_LOCAL / *_TUNNEL (and legacy) env vars.
+function parseUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+function previewPrefixes(origins: string[]): string[] {
+  const fromOrigins = origins.flatMap((origin) => {
+    const host = parseUrl(origin)?.hostname;
+    return host?.endsWith(VERCEL_SUFFIX)
+      ? [host.slice(0, -VERCEL_SUFFIX.length)]
+      : [];
+  });
+  return [
+    ...splitList(process.env.SOCKET_PREVIEW_ORIGIN_PREFIX),
+    ...fromOrigins,
+  ];
+}
+
+export function createOriginChecker(origins = getSocketCorsOrigins()) {
+  const exact = new Set(origins);
+  const prefixes = previewPrefixes(origins);
+
+  return (origin: string | undefined): boolean => {
+    if (!origin) return false;
+    if (exact.has(origin)) return true;
+    const url = parseUrl(origin);
+    if (url?.protocol !== 'https:' || !url.hostname.endsWith(VERCEL_SUFFIX)) {
+      return false;
+    }
+    return prefixes.some((prefix) => url.hostname.startsWith(`${prefix}-`)); // preview deploys
+  };
+}
+
+// — auth-urls.ts: Socket CORS allowlist from env, plus this project's Vercel preview hosts.

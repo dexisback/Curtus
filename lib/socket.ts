@@ -1,103 +1,20 @@
 import { io, type Socket } from 'socket.io-client';
 
-type ServerToClientEvents = {
-  presence: (payload: {
-    roomId: string;
-    memberIds: string[];
-    studyingUserIds: string[];
-    videoEnabledUserIds: string[];
-    todayMinutes: Record<string, number>;
-    todaySeconds: Record<string, number>;
-    sessionStartedAt: Record<string, string | null>;
-  }) => void;
-  'chat:message': (payload: {
-    id: string;
-    roomId: string;
-    content: string;
-    clientNonce: string | null;
-    userId: string;
-    userName: string;
-    createdAt: string;
-  }) => void;
-  'session:logged': (payload: {
-    durationMin: number;
-    lifetimeFocusMinutes: number;
-    roomId: string | null;
-  }) => void;
-  'ping:received': (payload: { fromUserId: string; createdAt: string }) => void;
-  'room:error': (payload: { message: string }) => void;
-  'room:kicked': (payload: { roomId: string }) => void;
-  'media:offer': (payload: {
-    roomId: string;
-    fromUserId: string;
-    description: RTCSessionDescriptionInit;
-  }) => void;
-  'media:answer': (payload: {
-    roomId: string;
-    fromUserId: string;
-    description: RTCSessionDescriptionInit;
-  }) => void;
-  'media:ice-candidate': (payload: {
-    roomId: string;
-    fromUserId: string;
-    candidate: RTCIceCandidateInit;
-  }) => void;
-  'media:peer-left': (payload: { roomId: string; userId: string }) => void;
-};
-
-type ClientToServerEvents = {
-  'room:join': (
-    payload: { roomId: string },
-    ack?: (response: { ok: boolean; error?: string }) => void,
-  ) => void;
-  'room:leave': (payload: { roomId: string }) => void;
-  'chat:send': (
-    payload: { roomId: string; content: string; clientNonce: string },
-    ack?: (response: {
-      ok: boolean;
-      message?: {
-        id: string;
-        roomId: string;
-        content: string;
-        clientNonce: string | null;
-        userId: string;
-        userName: string;
-        createdAt: string;
-      };
-      error?: string;
-    }) => void,
-  ) => void;
-  'room:video-state': (
-    payload: { roomId: string; enabled: boolean },
-    ack?: (response: { ok: boolean; error?: string }) => void,
-  ) => void;
-  'media:join': (
-    payload: { roomId: string },
-    ack?: (response: { ok: boolean; peers?: string[]; error?: string }) => void,
-  ) => void;
-  'media:leave': (payload: { roomId: string }) => void;
-  'media:offer': (payload: {
-    roomId: string;
-    toUserId: string;
-    description: RTCSessionDescriptionInit;
-  }) => void;
-  'media:answer': (payload: {
-    roomId: string;
-    toUserId: string;
-    description: RTCSessionDescriptionInit;
-  }) => void;
-  'media:ice-candidate': (payload: {
-    roomId: string;
-    toUserId: string;
-    candidate: RTCIceCandidateInit;
-  }) => void;
-  'session:started': (payload: { roomId?: string | null }) => void;
-  'session:stopped': () => void;
-  'ping:send': (payload: { toUserId: string }) => void;
-  'presence:refresh': () => void;
-};
+import {
+  CLIENT_OUTDATED,
+  PROTOCOL_VERSION,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
+} from '@/shared/realtime-protocol';
 
 export type StudySocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+type Payload<E extends keyof ClientToServerEvents> = Parameters<
+  ClientToServerEvents[E]
+>[0];
+type Ack<E extends keyof ClientToServerEvents> = Parameters<
+  Parameters<ClientToServerEvents[E]>[1]
+>[0];
 
 let socketSingleton: StudySocket | null = null;
 let socketTokenCache: {
@@ -105,11 +22,8 @@ let socketTokenCache: {
   requestId: string;
   expiresAtMs: number;
 } | null = null;
-let pendingPresenceRefresh = false;
-
-function getSocketUrl() {
-  return process.env.NEXT_PUBLIC_SOCKET_URL ?? null;
-}
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retries = 0;
 
 function getCookieAuth() {
   return {
@@ -143,9 +57,26 @@ async function getSocketToken() {
   }
 }
 
-export function getSocket() {
+/** The server speaks a newer protocol than this tab: load the new app, once. */
+function reloadForNewVersion() {
+  const key = 'curtus:reloaded-at';
+  if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  window.location.reload();
+}
+
+/** Socket.IO doesn't retry on its own after the server refuses a connection. */
+function retryLater(socket: StudySocket) {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(
+    () => socket.connect(),
+    Math.min(30_000, 1_000 * 2 ** retries++),
+  );
+}
+
+export function getSocket(): StudySocket | null {
   if (typeof window === 'undefined') return null;
-  const socketUrl = getSocketUrl();
+  const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
   if (!socketUrl) {
     if (process.env.NODE_ENV !== 'production') {
       console.warn(
@@ -156,29 +87,41 @@ export function getSocket() {
   }
 
   if (!socketSingleton) {
-    socketSingleton = io(socketUrl, {
+    const socket: StudySocket = io(socketUrl, {
       autoConnect: false,
       withCredentials: true,
       auth: async (cb) => {
         const tokenMeta = await getSocketToken();
-        cb(
-          tokenMeta
+        cb({
+          v: PROTOCOL_VERSION,
+          ...getCookieAuth(),
+          ...(tokenMeta
             ? {
-                ...getCookieAuth(),
                 socketToken: tokenMeta.token,
                 requestId: tokenMeta.requestId,
               }
-            : getCookieAuth(),
-        );
+            : {}),
+        });
       },
     });
 
-    socketSingleton.on('connect', () => {
-      if (pendingPresenceRefresh && socketSingleton?.connected) {
-        socketSingleton.emit('presence:refresh');
-        pendingPresenceRefresh = false;
+    socket.on('connect', () => {
+      retries = 0;
+    });
+    socket.on('connect_error', (error) => {
+      if (error.message === CLIENT_OUTDATED) {
+        reloadForNewVersion();
+        return;
+      }
+      if (!socket.active) {
+        socketTokenCache = null;
+        retryLater(socket);
       }
     });
+    socket.on('disconnect', (reason) => {
+      if (reason === 'io server disconnect') retryLater(socket);
+    });
+    socketSingleton = socket;
   }
 
   return socketSingleton;
@@ -187,24 +130,35 @@ export function getSocket() {
 export function connectWithAuth() {
   const socket = getSocket();
   if (!socket) return null;
-  if (!socket.connected) socket.connect();
-
+  if (!socket.active) socket.connect();
   return socket;
 }
 
-export function requestPresenceRefresh() {
-  const socket = connectWithAuth();
-  if (!socket) return;
-  if (socket.connected) {
-    socket.emit('presence:refresh');
-    pendingPresenceRefresh = false;
-  } else {
-    pendingPresenceRefresh = true;
-  }
-}
-
 export function disconnectSocket() {
+  clearTimeout(retryTimer);
+  socketTokenCache = null;
   socketSingleton?.disconnect();
 }
 
-// — socket.ts: Browser Socket.IO client singleton, token fetch/cache, cookie + signed auth for realtime.
+/** Emits and waits for the server's answer. Never rejects. */
+export function emitWithAck<E extends keyof ClientToServerEvents>(
+  socket: StudySocket,
+  event: E,
+  payload: Payload<E>,
+  timeoutMs = 8_000,
+): Promise<Ack<E> | { ok: false; error: 'timeout' }> {
+  return new Promise((resolve) => {
+    const timed = socket.timeout(timeoutMs) as unknown as {
+      emit: (
+        event: string,
+        payload: unknown,
+        ack: (error: Error | null, reply?: Ack<E>) => void,
+      ) => void;
+    };
+    timed.emit(event, payload, (error, reply) => {
+      resolve(error || !reply ? { ok: false, error: 'timeout' } : reply);
+    });
+  });
+}
+
+// — socket.ts: Browser Socket.IO client singleton, auth, reconnects and acked emits.

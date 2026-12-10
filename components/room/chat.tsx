@@ -1,77 +1,81 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { connectWithAuth } from '@/lib/socket';
-import type { ChatMessage } from './room-client';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { emitWithAck, getSocket } from '@/lib/socket';
+import type { ChatMessagePayload } from '@/shared/realtime-protocol';
+
+export type ChatMessage = Omit<ChatMessagePayload, 'roomId'>;
+
+type ChatItem = ChatMessage & {
+  status: 'sending' | 'sent' | 'failed';
+  error?: string;
+};
 
 type Props = {
   roomCode: string;
   roomId: string;
   messages: ChatMessage[];
   currentUserId: string;
+  /** In the room and connected, so messages can be sent. */
+  live: boolean;
 };
 
-type ChatItem = ChatMessage & {
-  status?: 'sending' | 'sent' | 'failed';
-  error?: string;
-};
+const PAGE_SIZE = 50;
+const MAX_ATTEMPTS = 3;
+/** Within this distance of the end, new messages keep the list scrolled down. */
+const STICK_TO_BOTTOM_PX = 80;
+
+function sameMessage(a: ChatMessage, b: ChatMessage) {
+  return (
+    a.id === b.id || Boolean(a.clientNonce && a.clientNonce === b.clientNonce)
+  );
+}
+
+function mergeMessages(current: ChatItem[], incoming: ChatMessage[]) {
+  const next = [...current];
+  for (const message of incoming) {
+    const index = next.findIndex((item) => sameMessage(item, message));
+    const item: ChatItem = { ...message, status: 'sent' };
+    if (index === -1) next.push(item);
+    else next[index] = item;
+  }
+  return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 
 export default function Chat({
   roomCode,
   roomId,
   messages: initialMessages,
   currentUserId,
+  live,
 }: Props) {
-  // Lazy initializers so the seed mapping runs once, not on every render.
   const [messages, setMessages] = useState<ChatItem[]>(() =>
     initialMessages.map((message) => ({ ...message, status: 'sent' })),
   );
   const [input, setInput] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
-  // Only read inside loadOlderMessages(), so a ref avoids needless re-renders.
-  const olderCursorRef = useRef<string | null>(
-    initialMessages.length > 0 ? initialMessages[0].id : null,
-  );
-  const [hasOlder, setHasOlder] = useState(initialMessages.length >= 50);
+  const [hasOlder, setHasOlder] = useState(initialMessages.length >= PAGE_SIZE);
   const listRef = useRef<HTMLUListElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const pendingRef = useRef<
-    Map<string, { roomId: string; content: string; attempts: number }>
-  >(new Map());
-
-  const mergeMessage = useCallback(
-    (message: ChatMessage, status: ChatItem['status'] = 'sent') => {
-      setMessages((prev) => {
-        const existingIndex = prev.findIndex(
-          (item) =>
-            item.id === message.id ||
-            (message.clientNonce && item.clientNonce === message.clientNonce),
-        );
-        if (existingIndex === -1) return [...prev, { ...message, status }];
-        const next = [...prev];
-        next[existingIndex] = {
-          ...next[existingIndex],
-          ...message,
-          status,
-          error: undefined,
-        };
-        return next;
-      });
-    },
-    [],
+  const stickRef = useRef(true);
+  const prependHeightRef = useRef<number | null>(null);
+  const pendingRef = useRef(
+    new Map<string, { content: string; attempts: number; busy: boolean }>(),
   );
+  const liveRef = useRef(live);
+  const sendRef = useRef<(nonce: string) => Promise<void>>(async () => {});
 
-  // Latest-callback refs: socket subscriptions registered once in an effect
-  // below read these at event time instead of re-subscribing per identity change.
-  const mergeMessageRef = useRef(mergeMessage);
-  const sendPendingRef = useRef<(clientNonce: string) => void>(() => {});
-
-  const markFailed = useCallback(
-    (clientNonce: string, error = 'Failed to send') => {
+  const setItemStatus = useCallback(
+    (nonce: string, status: ChatItem['status'], error?: string) => {
       setMessages((prev) =>
         prev.map((message) =>
-          message.clientNonce === clientNonce
-            ? { ...message, status: 'failed', error }
+          message.clientNonce === nonce
+            ? { ...message, status, error }
             : message,
         ),
       );
@@ -79,113 +83,113 @@ export default function Chat({
     [],
   );
 
-  const sendPending = useCallback(
-    (clientNonce: string) => {
-      const pending = pendingRef.current.get(clientNonce);
-      const socket = connectWithAuth();
-      if (!pending || !socket) {
-        markFailed(clientNonce);
+  const send = useCallback(
+    async (nonce: string) => {
+      const pending = pendingRef.current.get(nonce);
+      const socket = getSocket();
+      // while out of the room it stays queued, and goes out on rejoin
+      if (!pending || pending.busy || !socket || !liveRef.current) return;
+
+      pending.busy = true;
+      pending.attempts += 1;
+      setItemStatus(nonce, 'sending');
+      const reply = await emitWithAck(socket, 'chat:send', {
+        roomId,
+        content: pending.content,
+        clientNonce: nonce,
+      });
+      pending.busy = false;
+
+      if (reply.ok) {
+        pendingRef.current.delete(nonce);
+        setMessages((prev) => mergeMessages(prev, [reply.message]));
         return;
       }
-
-      pending.attempts += 1;
-      setMessages((prev) =>
-        prev.map((message) =>
-          message.clientNonce === clientNonce
-            ? { ...message, status: 'sending', error: undefined }
-            : message,
-        ),
-      );
-
-      const timeout = window.setTimeout(() => {
-        if (pending.attempts < 3 && socket.connected) {
-          sendPendingRef.current(clientNonce);
-          return;
-        }
-        markFailed(clientNonce, 'Failed to send');
-      }, 8_000);
-
-      socket.emit(
-        'chat:send',
-        { roomId: pending.roomId, content: pending.content, clientNonce },
-        (response: { ok: boolean; message?: ChatMessage; error?: string }) => {
-          window.clearTimeout(timeout);
-          if (!response.ok || !response.message) {
-            if (pending.attempts < 3 && socket.connected) {
-              window.setTimeout(
-                () => sendPendingRef.current(clientNonce),
-                900 * pending.attempts,
-              );
-              return;
-            }
-            markFailed(clientNonce, response.error ?? 'Failed to send');
-            return;
-          }
-
-          pendingRef.current.delete(clientNonce);
-          mergeMessageRef.current(response.message, 'sent');
-        },
+      if (reply.error !== 'rate_limited' && pending.attempts < MAX_ATTEMPTS) {
+        setTimeout(() => void sendRef.current(nonce), 900 * pending.attempts);
+        return;
+      }
+      pending.attempts = 0;
+      setItemStatus(
+        nonce,
+        'failed',
+        reply.error === 'rate_limited' ? 'Slow down a little' : 'Not sent',
       );
     },
-    [markFailed],
+    [roomId, setItemStatus],
   );
 
   useEffect(() => {
-    mergeMessageRef.current = mergeMessage;
-    sendPendingRef.current = sendPending;
+    liveRef.current = live;
+    sendRef.current = send;
   });
 
   useEffect(() => {
-    const socket = connectWithAuth();
+    const socket = getSocket();
     if (!socket) return;
-
-    // Keep the latest callbacks in refs so the socket subscriptions are
-    // registered once instead of being torn down/re-added on every identity change.
-    const onChatMessage = (payload: ChatMessage & { roomId?: string }) => {
-      if (payload.roomId && payload.roomId !== roomId) return;
-      if (payload.clientNonce) pendingRef.current.delete(payload.clientNonce);
-      mergeMessageRef.current(payload, 'sent');
+    const onMessage = (message: ChatMessagePayload) => {
+      if (message.roomId !== roomId) return;
+      if (message.clientNonce) pendingRef.current.delete(message.clientNonce);
+      setMessages((prev) => mergeMessages(prev, [message]));
     };
-
-    const retryPending = () => {
-      for (const nonce of pendingRef.current.keys())
-        sendPendingRef.current(nonce);
-    };
-
-    socket.on('chat:message', onChatMessage);
-    socket.on('connect', retryPending);
+    socket.on('chat:message', onMessage);
     return () => {
-      socket.off('chat:message', onChatMessage);
-      socket.off('connect', retryPending);
+      socket.off('chat:message', onMessage);
     };
   }, [roomId]);
 
+  // on (re)joining: fetch anything we missed, then flush the queue
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+    if (!live) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/rooms/${roomCode}/messages?limit=${PAGE_SIZE}`,
+          { cache: 'no-store' },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { items: ChatMessage[] };
+        setMessages((prev) => mergeMessages(prev, data.items));
+      } catch {
+        /* offline: live messages still arrive */
+      }
+    })();
+    for (const nonce of pendingRef.current.keys()) {
+      void sendRef.current(nonce);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [live, roomCode]);
+
+  // scrolls the list itself, never the page
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    if (prependHeightRef.current !== null) {
+      list.scrollTop += list.scrollHeight - prependHeightRef.current;
+      prependHeightRef.current = null;
+    } else if (stickRef.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [messages]);
 
   async function loadOlderMessages() {
-    const olderCursor = olderCursorRef.current;
-    if (!olderCursor || loadingOlder) return;
+    const oldest = messages.find((m) => !m.id.startsWith('local:'));
+    if (!oldest || loadingOlder) return;
     setLoadingOlder(true);
-
     try {
       const res = await fetch(
-        `/api/rooms/${roomCode}/messages?cursor=${olderCursor}&limit=50`,
+        `/api/rooms/${roomCode}/messages?cursor=${oldest.id}&limit=${PAGE_SIZE}`,
       );
       if (!res.ok) return;
       const data = (await res.json()) as {
         items: ChatMessage[];
         nextCursor: string | null;
       };
-
-      setMessages((prev) => [
-        ...data.items
-          .reverse()
-          .map((message): ChatItem => ({ ...message, status: 'sent' })),
-        ...prev,
-      ]);
-      olderCursorRef.current = data.nextCursor;
+      prependHeightRef.current = listRef.current?.scrollHeight ?? null;
+      setMessages((prev) => mergeMessages(prev, data.items));
       setHasOlder(data.nextCursor !== null);
     } finally {
       setLoadingOlder(false);
@@ -197,12 +201,9 @@ export default function Chat({
     const content = input.trim();
     if (!content) return;
 
-    const socket = connectWithAuth();
-    if (!socket) return;
-
     const clientNonce = crypto.randomUUID();
-    const now = new Date().toISOString();
-    pendingRef.current.set(clientNonce, { roomId, content, attempts: 0 });
+    pendingRef.current.set(clientNonce, { content, attempts: 0, busy: false });
+    stickRef.current = true;
     setMessages((prev) => [
       ...prev,
       {
@@ -211,12 +212,12 @@ export default function Chat({
         clientNonce,
         userId: currentUserId,
         userName: 'You',
-        createdAt: now,
+        createdAt: new Date().toISOString(),
         status: 'sending',
       },
     ]);
     setInput('');
-    sendPending(clientNonce);
+    void send(clientNonce);
   }
 
   return (
@@ -234,37 +235,43 @@ export default function Chat({
 
       <ul
         ref={listRef}
-        className="min-h-0 flex-1 space-y-1.5 overflow-y-auto rounded-[10px] border border-border/50 bg-background/70 p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickRef.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight <
+            STICK_TO_BOTTOM_PX;
+        }}
+        aria-live="polite"
+        className="max-h-[22rem] min-h-[8rem] flex-1 space-y-1.5 overflow-y-auto overscroll-contain rounded-[10px] border border-border/50 bg-background/70 p-2 [scrollbar-width:none] md:max-h-none md:min-h-0 [&::-webkit-scrollbar]:hidden"
         style={{ msOverflowStyle: 'none' }}
       >
         {messages.map((msg) => (
           <li
-            key={msg.id}
+            key={msg.clientNonce ?? msg.id}
             className="rounded-[8px] border border-border/40 bg-background px-2 py-1.5"
           >
             <p className="truncate text-[10px] font-medium text-muted-foreground">
               {msg.userId === currentUserId ? 'You' : msg.userName}
             </p>
-            <p className="text-[11.5px] text-foreground">{msg.content}</p>
-            {msg.userId === currentUserId &&
-              msg.status &&
-              msg.status !== 'sent' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (msg.clientNonce && msg.status === 'failed')
-                      sendPending(msg.clientNonce);
-                  }}
-                  className="mt-0.5 text-[10px] text-muted-foreground"
-                >
-                  {msg.status === 'sending'
-                    ? 'Sending...'
-                    : `Failed. ${msg.clientNonce ? 'Retry' : ''}`}
-                </button>
-              )}
+            <p className="break-words text-[11.5px] text-foreground">
+              {msg.content}
+            </p>
+            {msg.status === 'sending' ? (
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                Sending…
+              </p>
+            ) : null}
+            {msg.status === 'failed' && msg.clientNonce ? (
+              <button
+                type="button"
+                onClick={() => void send(msg.clientNonce!)}
+                className="mt-0.5 text-[10px] text-rose-600"
+              >
+                {msg.error}. Retry
+              </button>
+            ) : null}
           </li>
         ))}
-        <div ref={bottomRef} />
       </ul>
 
       <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
@@ -288,4 +295,4 @@ export default function Chat({
   );
 }
 
-// — chat.tsx: Room chat UI — load older via REST, send/receive via socket with retries and optimistic rows.
+// — chat.tsx: Room chat UI — history via REST, live messages via socket, optimistic send with retries.

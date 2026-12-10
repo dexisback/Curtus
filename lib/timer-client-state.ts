@@ -1,5 +1,7 @@
 export type TimerPayload = {
   active?: boolean;
+  sessionId?: string | null;
+  endedReason?: 'stale';
   startedAt?: string | null;
   todaySeconds?: number;
   dayKey?: string | null;
@@ -8,6 +10,7 @@ export type TimerPayload = {
 
 export type NormalizedTimerClientState = {
   active: boolean;
+  sessionId: string | null;
   startedAtMs: number | null;
   todaySeconds: number;
   dayKey: string | null;
@@ -29,6 +32,7 @@ export function normalizeTimerPayload(
 ): NormalizedTimerClientState {
   return {
     active: Boolean(payload?.active),
+    sessionId: payload?.sessionId ?? null,
     startedAtMs: parseStartedAtMs(payload?.startedAt ?? null),
     todaySeconds: normalizeTodaySeconds(payload?.todaySeconds),
     dayKey: payload?.dayKey ?? null,

@@ -2,29 +2,24 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { formatDurationCompact } from '@/lib/study-time-format';
+import { STUDY_DAY_TZ } from '@/shared/study-day';
 
 type Session = {
   id: string;
-  durationMin: number;
+  durationSec: number;
   completedAt: string;
   roomCode: string | null;
   roomName: string | null;
 };
 
-function formatMin(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
-// Explicit locale keeps SSR and client output identical (no hydration mismatch)
-// and avoids rebuilding the formatter on every call.
+// Explicit locale + timezone keep SSR and client output identical.
 const sessionDateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: STUDY_DAY_TZ,
 });
 
 function formatDate(iso: string): string {
@@ -80,7 +75,7 @@ export default function SessionsLoadMore({
           >
             <div className="flex items-center gap-2">
               <span className="font-medium tabular-nums">
-                {formatMin(s.durationMin)}
+                {formatDurationCompact(s.durationSec)}
               </span>
               {s.roomCode ? (
                 <Link

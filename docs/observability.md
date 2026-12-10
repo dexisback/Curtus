@@ -22,7 +22,7 @@ Optional convenience aliases:
 Socket service (Render) also exposes:
 
 - `GET /health`
-- `GET /metrics`
+- `GET /metrics` (requires `Authorization: Bearer $METRICS_TOKEN`; without `METRICS_TOKEN` it is closed in production)
 
 ## 2) Logs to Loki
 

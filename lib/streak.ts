@@ -1,38 +1,80 @@
-import { prisma } from "@/lib/db";
-import { getStudyDayStart } from "@/lib/periods";
+import type { Prisma } from '@prisma/client';
 
-/** Same rules as server streak bump after a completed focus session. */
-export async function bumpStreak(userId: string, completedAt: Date): Promise<void> {
-  const today = getStudyDayStart(completedAt);
-  const yesterday = new Date(today.getTime() - 86_400_000);
+import {
+  addDays,
+  fromDbDate,
+  getStudyDate,
+  toDbDate,
+} from '@/shared/study-day';
 
-  const existing = await prisma.streak.findUnique({
+export type Streak = {
+  current: number;
+  longest: number;
+  lastStudyDate: string | null;
+};
+
+type StreakRow = {
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: Date | null;
+  lastActiveStudyDate: Date | null;
+};
+
+function fromRow(row: StreakRow): Streak {
+  const dates = [
+    row.lastActiveStudyDate ? fromDbDate(row.lastActiveStudyDate) : null,
+    row.lastActiveDate ? getStudyDate(row.lastActiveDate) : null,
+  ].filter((d): d is string => d !== null);
+  return {
+    current: row.currentStreak,
+    longest: row.longestStreak,
+    lastStudyDate: dates.sort().at(-1) ?? null,
+  };
+}
+
+export function advanceStreak(streak: Streak, studyDate: string): Streak {
+  const { lastStudyDate } = streak;
+  if (lastStudyDate && studyDate <= lastStudyDate) return streak;
+  const current =
+    lastStudyDate === addDays(studyDate, -1) ? streak.current + 1 : 1;
+  return {
+    current,
+    longest: Math.max(current, streak.longest),
+    lastStudyDate: studyDate,
+  };
+}
+
+/** A streak is alive only if the user studied today or yesterday. */
+export function currentStreakOn(
+  row: StreakRow | null,
+  today = getStudyDate(new Date()),
+): number {
+  if (!row) return 0;
+  const { current, lastStudyDate } = fromRow(row);
+  return lastStudyDate && lastStudyDate >= addDays(today, -1) ? current : 0;
+}
+
+export async function recordStreakDays(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  studyDates: string[],
+) {
+  const row = await tx.streak.findUnique({ where: { userId } });
+  const next = studyDates.reduce<Streak>(
+    advanceStreak,
+    row ? fromRow(row) : { current: 0, longest: 0, lastStudyDate: null },
+  );
+  if (!next.lastStudyDate) return;
+
+  const data = {
+    currentStreak: next.current,
+    longestStreak: next.longest,
+    lastActiveDate: new Date(`${next.lastStudyDate}T05:00:00.000Z`),
+    lastActiveStudyDate: toDbDate(next.lastStudyDate),
+  };
+  await tx.streak.upsert({
     where: { userId },
-    select: { currentStreak: true, longestStreak: true, lastActiveDate: true },
-  });
-
-  if (!existing) {
-    await prisma.streak.create({
-      data: { userId, currentStreak: 1, longestStreak: 1, lastActiveDate: today },
-    });
-    return;
-  }
-
-  const last = existing.lastActiveDate ? getStudyDayStart(existing.lastActiveDate).getTime() : null;
-
-  if (last !== null && last === today.getTime()) return;
-
-  let newCurrent: number;
-  if (last !== null && last === yesterday.getTime()) {
-    newCurrent = existing.currentStreak + 1;
-  } else {
-    newCurrent = 1;
-  }
-
-  const newLongest = Math.max(newCurrent, existing.longestStreak);
-
-  await prisma.streak.update({
-    where: { userId },
-    data: { currentStreak: newCurrent, longestStreak: newLongest, lastActiveDate: today },
+    create: { userId, ...data },
+    update: data,
   });
 }

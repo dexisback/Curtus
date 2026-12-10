@@ -1,13 +1,47 @@
 import { NextResponse } from 'next/server';
 import { verifyQStash } from '@/lib/jobs/auth';
 import { redis } from '@/lib/redis';
-import { prisma } from '@/lib/db';
-import { getStudyDayStart } from '@/lib/periods';
-import { bumpLeaderboards } from '@/lib/leaderboard';
+import { endStaleSession, readLiveTimer } from '@/lib/study-live-session';
+import { finalizeSession } from '@/lib/timer/finalize';
 import { logger } from '@/lib/logger';
 import { withObservedSpan } from '@/lib/observability';
+import { redisKeys } from '@/shared/redis-keys';
 
-const MAX_SESSION_HOURS = 4;
+const LEGACY_MAX_SESSION_MS = 4 * 60 * 60 * 1000;
+
+/** Sessions left in the old key format by the previous app version. */
+async function finalizeLegacySessions(client: NonNullable<typeof redis>) {
+  let cursor = '0';
+  let count = 0;
+  do {
+    const [next, keys] = await client.scan(cursor, {
+      match: 'user:*:liveSession',
+      count: 100,
+    });
+    cursor = String(next);
+
+    for (const key of keys) {
+      const userId = key.split(':')[1];
+      const legacy = await client.getdel<{
+        startedAt: string;
+        roomId: string | null;
+      }>(key);
+      if (!userId || !legacy) continue;
+      const startedAt = new Date(legacy.startedAt);
+      await finalizeSession({
+        userId,
+        sessionId: crypto.randomUUID(),
+        startedAt,
+        endedAt: new Date(
+          Math.min(Date.now(), startedAt.getTime() + LEGACY_MAX_SESSION_MS),
+        ),
+        roomId: legacy.roomId,
+      });
+      count++;
+    }
+  } while (cursor !== '0');
+  return count;
+}
 
 export async function POST(req: Request) {
   const requestId = crypto.randomUUID();
@@ -39,92 +73,26 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, skipped: 'redis_unavailable' });
       }
 
-      const cutoff = new Date(Date.now() - MAX_SESSION_HOURS * 60 * 60 * 1_000);
-      let cursor = 0;
       let reconciled = 0;
-
-      do {
-        const [nextCursor, keys] = await redis.scan(cursor, {
-          match: 'user:*:liveSession',
-          count: 100,
-        });
-        cursor = Number(nextCursor);
-
-        for (const key of keys) {
-          const raw = await redis.get<{
-            startedAt: string;
-            roomId: string | null;
-          }>(key);
-          if (!raw) continue;
-
-          const startedAt = new Date(raw.startedAt);
-          if (startedAt >= cutoff) continue;
-
-          const claimed = await redis.getdel<{
-            startedAt: string;
-            roomId: string | null;
-          }>(key);
-          if (!claimed) continue;
-
-          const completedAt = new Date(
-            Math.min(
-              Date.now(),
-              startedAt.getTime() + MAX_SESSION_HOURS * 60 * 60 * 1_000,
-            ),
-          );
-          const durationMin = Math.max(
-            1,
-            Math.floor((completedAt.getTime() - startedAt.getTime()) / 60_000),
-          );
-          const studyDayStart = getStudyDayStart(completedAt);
-
-          const userId = key.split(':')[1];
-          if (!userId) continue;
-
-          try {
-            await prisma.$transaction([
-              prisma.focusSession.create({
-                data: {
-                  userId,
-                  roomId: claimed.roomId ?? null,
-                  durationMin,
-                  completedAt,
-                },
-              }),
-              prisma.user.update({
-                where: { id: userId },
-                data: { lifetimeFocusMinutes: { increment: durationMin } },
-              }),
-              prisma.dailyStats.upsert({
-                where: { userId_date: { userId, date: studyDayStart } },
-                update: { totalMinutes: { increment: durationMin } },
-                create: {
-                  userId,
-                  date: studyDayStart,
-                  totalMinutes: durationMin,
-                },
-              }),
-            ]);
-
-            await bumpLeaderboards(userId, durationMin, completedAt);
-            reconciled++;
-            log.info('Reconciled stale session', {
-              user_id_hash: userId,
-              duration_min: durationMin,
-            });
-          } catch (err) {
-            log.error('Failed to reconcile session', {
-              error_code: 'RECONCILE_FAILED',
-              user_id_hash: userId,
-              error: err instanceof Error ? err.message : String(err),
-            });
+      for (const userId of await redis.smembers(redisKeys.liveTimerUsers)) {
+        try {
+          if (await endStaleSession(userId)) reconciled++;
+          else if (!(await readLiveTimer(userId))) {
+            await redis.srem(redisKeys.liveTimerUsers, userId);
           }
+        } catch (err) {
+          log.error('Failed to reconcile session', {
+            error_code: 'RECONCILE_FAILED',
+            user_id_hash: userId,
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
-      } while (cursor !== 0);
+      }
+      const legacy = await finalizeLegacySessions(redis);
 
-      return NextResponse.json({ ok: true, reconciled });
+      return NextResponse.json({ ok: true, reconciled, legacy });
     },
   );
 }
 
-// — QStash job: reconcile orphaned or stale live sessions in Redis.
+// — QStash job (every 2 min): end live sessions whose heartbeats stopped.

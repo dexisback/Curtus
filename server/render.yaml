@@ -6,6 +6,12 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm run start
     healthCheckPath: /health
+    # the server also uses code outside its root directory
+    buildFilter:
+      paths:
+        - server/**
+        - shared/**
+        - prisma/**
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -15,6 +21,18 @@ services:
         sync: false
       - key: UPSTASH_REDIS_TOKEN
         sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: INTERNAL_EVENTS_SECRET
+        sync: false
+      - key: SOCKET_TOKEN_SECRET
+        sync: false
+      - key: SOCKET_ALLOWED_ORIGINS
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: ROOM_CAMERA_LIMIT
+        value: "4"
       - key: OBS_ENABLED
         value: "true"
       - key: OTEL_EXPORTER_OTLP_ENDPOINT

@@ -1,66 +1,60 @@
 import { requireSession } from '@/lib/session';
 import { prisma } from '@/lib/db';
-import { getStudyDayStart, getWeekStart, getMonthStart } from '@/lib/periods';
+import { currentStreakOn } from '@/lib/streak';
+import {
+  addDays,
+  fromDbDate,
+  getStudyDate,
+  periodRange,
+  toDbDate,
+  type Period,
+} from '@/shared/study-day';
 import SessionsLoadMore from '@/components/sessions-load-more';
 import { CalendarDays } from 'lucide-react';
 import FriendsPanel, {
   type FriendItem,
 } from '@/components/profile/friends-panel';
 import ProfileHeaderEditor from '@/components/profile/profile-header-editor';
-import {
-  formatMinutesClock,
-  formatMinutesCompact,
-} from '@/lib/study-time-format';
-
-function formatMin(min: number): string {
-  return formatMinutesCompact(min);
-}
+import { formatClock, formatDurationCompact } from '@/lib/study-time-format';
 
 export default async function ProfilePage() {
   const session = await requireSession();
   const userId = session.user.id;
   const now = new Date();
 
-  const todayStart = getStudyDayStart(now);
-  const weekStart = getWeekStart(now);
-  const monthStart = getMonthStart(now);
-  const sevenDaysAgo = new Date(todayStart.getTime() - 6 * 86_400_000);
-  const thirtyFiveDaysAgo = new Date(todayStart.getTime() - 34 * 86_400_000);
-
-  const nextDay = new Date(todayStart.getTime() + 86_400_000);
-  const nextWeek = new Date(weekStart.getTime() + 7 * 86_400_000);
-  const nextMonth = new Date(
-    monthStart.getFullYear(),
-    monthStart.getMonth() + 1,
-    1,
-    monthStart.getHours(),
-    0,
-    0,
-    0,
-  );
+  const today = getStudyDate(now);
+  const sevenDaysAgo = addDays(today, -6);
+  const thirtyFiveDaysAgo = addDays(today, -34);
+  const periodTotal = (period: Period) => {
+    const { from, to } = periodRange(period, today);
+    return prisma.dailyStats.aggregate({
+      where: { userId, studyDate: { gte: toDbDate(from), lt: toDbDate(to) } },
+      _sum: { totalSeconds: true },
+    });
+  };
 
   let user: {
     name: string | null;
     image: string | null;
     email: string | null;
-    lifetimeFocusMinutes: number;
+    lifetimeFocusSeconds: number;
     createdAt: Date;
   } | null = null;
-  let streakRow: { currentStreak: number; longestStreak: number } | null = null;
-  let todayAgg: { _sum: { totalMinutes: number | null } } = {
-    _sum: { totalMinutes: 0 },
-  };
-  let weekAgg: { _sum: { totalMinutes: number | null } } = {
-    _sum: { totalMinutes: 0 },
-  };
-  let monthAgg: { _sum: { totalMinutes: number | null } } = {
-    _sum: { totalMinutes: 0 },
-  };
-  let last7DaysRows: { date: Date; totalMinutes: number }[] = [];
-  let last35DaysRows: { date: Date; totalMinutes: number }[] = [];
+  let streakRow: {
+    currentStreak: number;
+    longestStreak: number;
+    lastActiveDate: Date | null;
+    lastActiveStudyDate: Date | null;
+  } | null = null;
+  const emptySum = { _sum: { totalSeconds: 0 as number | null } };
+  let todayAgg = emptySum;
+  let weekAgg = emptySum;
+  let monthAgg = emptySum;
+  let dayRows: { studyDate: Date | null; totalSeconds: number }[] = [];
   let recentSessions: {
     id: string;
     durationMin: number;
+    durationSec: number;
     completedAt: Date;
     room: { code: string; name: string } | null;
   }[] = [];
@@ -92,8 +86,7 @@ export default async function ProfilePage() {
       todayAgg,
       weekAgg,
       monthAgg,
-      last7DaysRows,
-      last35DaysRows,
+      dayRows,
       recentSessions,
       relatedRoomMemberships,
       pingRows,
@@ -104,35 +97,23 @@ export default async function ProfilePage() {
           name: true,
           image: true,
           email: true,
-          lifetimeFocusMinutes: true,
+          lifetimeFocusSeconds: true,
           createdAt: true,
         },
       }),
-      prisma.streak.findUnique({
-        where: { userId },
-        select: { currentStreak: true, longestStreak: true },
-      }),
-      prisma.dailyStats.aggregate({
-        where: { userId, date: { gte: todayStart, lt: nextDay } },
-        _sum: { totalMinutes: true },
-      }),
-      prisma.dailyStats.aggregate({
-        where: { userId, date: { gte: weekStart, lt: nextWeek } },
-        _sum: { totalMinutes: true },
-      }),
-      prisma.dailyStats.aggregate({
-        where: { userId, date: { gte: monthStart, lt: nextMonth } },
-        _sum: { totalMinutes: true },
-      }),
+      prisma.streak.findUnique({ where: { userId } }),
+      periodTotal('daily'),
+      periodTotal('weekly'),
+      periodTotal('monthly'),
       prisma.dailyStats.findMany({
-        where: { userId, date: { gte: sevenDaysAgo, lte: todayStart } },
-        orderBy: { date: 'asc' },
-        select: { date: true, totalMinutes: true },
-      }),
-      prisma.dailyStats.findMany({
-        where: { userId, date: { gte: thirtyFiveDaysAgo, lte: todayStart } },
-        orderBy: { date: 'asc' },
-        select: { date: true, totalMinutes: true },
+        where: {
+          userId,
+          studyDate: {
+            gte: toDbDate(thirtyFiveDaysAgo),
+            lte: toDbDate(today),
+          },
+        },
+        select: { studyDate: true, totalSeconds: true },
       }),
       prisma.focusSession.findMany({
         where: { userId },
@@ -141,6 +122,7 @@ export default async function ProfilePage() {
         select: {
           id: true,
           durationMin: true,
+          durationSec: true,
           completedAt: true,
           room: { select: { code: true, name: true } },
         },
@@ -184,30 +166,35 @@ export default async function ProfilePage() {
     );
   }
 
+  const secondsByDate = new Map(
+    dayRows.map((row) => [fromDbDate(row.studyDate!), row.totalSeconds]),
+  );
+
   // Build a 7-slot strip with zero-fill for missing days
-  const last7Days: { date: string; totalMinutes: number }[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(sevenDaysAgo.getTime() + i * 86_400_000);
-    const iso = d.toISOString().slice(0, 10);
-    const row = last7DaysRows.find(
-      (r) => r.date.toISOString().slice(0, 10) === iso,
-    );
-    last7Days.push({ date: iso, totalMinutes: row?.totalMinutes ?? 0 });
-  }
-
-  const maxMin = Math.max(...last7Days.map((d) => d.totalMinutes), 1);
-
-  const today = todayAgg._sum.totalMinutes ?? 0;
-  const thisWeek = weekAgg._sum.totalMinutes ?? 0;
-  const thisMonth = monthAgg._sum.totalMinutes ?? 0;
-  const lifetime = user?.lifetimeFocusMinutes ?? 0;
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(sevenDaysAgo, i);
+    return { date, totalSeconds: secondsByDate.get(date) ?? 0 };
+  });
+  const maxSeconds = Math.max(...last7Days.map((d) => d.totalSeconds), 1);
 
   const STATS = [
-    { label: 'Today', value: formatMin(today) },
-    { label: 'This Week', value: formatMin(thisWeek) },
-    { label: 'This Month', value: formatMin(thisMonth) },
-    { label: 'Lifetime', value: formatMin(lifetime) },
-    { label: 'Current Streak', value: `${streakRow?.currentStreak ?? 0}d` },
+    {
+      label: 'Today',
+      value: formatDurationCompact(todayAgg._sum.totalSeconds ?? 0),
+    },
+    {
+      label: 'This Week',
+      value: formatDurationCompact(weekAgg._sum.totalSeconds ?? 0),
+    },
+    {
+      label: 'This Month',
+      value: formatDurationCompact(monthAgg._sum.totalSeconds ?? 0),
+    },
+    {
+      label: 'Lifetime',
+      value: formatDurationCompact(user?.lifetimeFocusSeconds ?? 0),
+    },
+    { label: 'Current Streak', value: `${currentStreakOn(streakRow, today)}d` },
     { label: 'Longest Streak', value: `${streakRow?.longestStreak ?? 0}d` },
   ];
 
@@ -237,18 +224,11 @@ export default async function ProfilePage() {
   }
   const initialFriends = Array.from(friendsMap.values()).slice(0, 8);
 
-  const last35Map = new Map(
-    last35DaysRows.map((row) => [
-      row.date.toISOString().slice(0, 10),
-      row.totalMinutes,
-    ]),
-  );
   const heatmap = Array.from({ length: 35 }, (_, i) => {
-    const d = new Date(thirtyFiveDaysAgo.getTime() + i * 86_400_000);
-    const iso = d.toISOString().slice(0, 10);
-    return last35Map.get(iso) ?? 0;
+    const date = addDays(thirtyFiveDaysAgo, i);
+    return { date, seconds: secondsByDate.get(date) ?? 0 };
   });
-  const heatmapMax = Math.max(1, ...heatmap);
+  const heatmapMax = Math.max(1, ...heatmap.map((d) => d.seconds));
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-4 pb-8 pt-2 sm:px-6">
@@ -292,24 +272,19 @@ export default async function ProfilePage() {
               Study calendar
             </p>
             <div className="grid grid-cols-7 gap-1.5">
-              {heatmap.map((minutes, i) => {
-                const opacity = Math.max(
-                  0.08,
-                  Math.min(0.95, minutes / heatmapMax),
-                );
-                const date = new Date(
-                  thirtyFiveDaysAgo.getTime() + i * 86_400_000,
-                );
-                const iso = date.toISOString().slice(0, 10);
-                return (
-                  <div
-                    key={i}
-                    title={`${iso}: ${formatMinutesCompact(minutes)} (${formatMinutesClock(minutes)})`}
-                    className="aspect-square rounded-[4px] border border-border/40 bg-cta"
-                    style={{ opacity }}
-                  />
-                );
-              })}
+              {heatmap.map(({ date, seconds }) => (
+                <div
+                  key={date}
+                  title={`${date}: ${formatDurationCompact(seconds)} (${formatClock(seconds)})`}
+                  className="aspect-square rounded-[4px] border border-border/40 bg-cta"
+                  style={{
+                    opacity: Math.max(
+                      0.08,
+                      Math.min(0.95, seconds / heatmapMax),
+                    ),
+                  }}
+                />
+              ))}
             </div>
             <div className="mt-2 grid grid-cols-7 text-center text-[9px] text-muted-foreground">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(
@@ -322,10 +297,10 @@ export default async function ProfilePage() {
               className="mt-3 flex items-end gap-2"
               style={{ height: '82px' }}
             >
-              {last7Days.map(({ date, totalMinutes }) => {
+              {last7Days.map(({ date, totalSeconds }) => {
                 const barH = Math.max(
                   4,
-                  Math.round((totalMinutes / maxMin) * 64),
+                  Math.round((totalSeconds / maxSeconds) * 64),
                 );
                 const dayLabel = new Date(date + 'T12:00:00Z')
                   .toLocaleDateString(undefined, { weekday: 'short' })
@@ -339,14 +314,14 @@ export default async function ProfilePage() {
                       <div
                         className="w-full rounded-sm bg-cta/70 transition-[height] duration-300"
                         style={{ height: `${barH}px` }}
-                        title={`${date}: ${formatMinutesCompact(totalMinutes)} (${formatMinutesClock(totalMinutes)})`}
+                        title={`${date}: ${formatDurationCompact(totalSeconds)} (${formatClock(totalSeconds)})`}
                       />
                     </div>
                     <span className="tabular-nums text-[10px] text-muted-foreground">
                       {dayLabel}
                     </span>
                     <span className="tabular-nums text-[9px] text-muted-foreground/85">
-                      {formatMinutesClock(totalMinutes)}
+                      {formatClock(totalSeconds)}
                     </span>
                   </div>
                 );
@@ -371,7 +346,7 @@ export default async function ProfilePage() {
           <SessionsLoadMore
             initialItems={recentSessions.map((s) => ({
               id: s.id,
-              durationMin: s.durationMin,
+              durationSec: s.durationSec || s.durationMin * 60,
               completedAt: s.completedAt.toISOString(),
               roomCode: s.room?.code ?? null,
               roomName: s.room?.name ?? null,

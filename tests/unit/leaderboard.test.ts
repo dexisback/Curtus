@@ -1,32 +1,32 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeLeaderboardScores } from '../../lib/leaderboard';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/db', () => ({ prisma: {} }));
+vi.mock('@/lib/redis', () => ({ redis: null }));
+
+const { normalizeLeaderboardScores } = await import('../../lib/leaderboard');
 
 describe('normalizeLeaderboardScores', () => {
-  it('sorts by total minutes descending', () => {
+  it('sorts by total seconds descending', () => {
     expect(
       normalizeLeaderboardScores([
-        { userId: 'charlie', totalMinutes: 10 },
-        { userId: 'alpha', totalMinutes: 45 },
-        { userId: 'bravo', totalMinutes: 20 },
+        { userId: 'charlie', totalSeconds: 10 },
+        { userId: 'alpha', totalSeconds: 45 },
+        { userId: 'bravo', totalSeconds: 20 },
       ]),
     ).toEqual([
-      { userId: 'alpha', totalMinutes: 45 },
-      { userId: 'bravo', totalMinutes: 20 },
-      { userId: 'charlie', totalMinutes: 10 },
+      { userId: 'alpha', totalSeconds: 45 },
+      { userId: 'bravo', totalSeconds: 20 },
+      { userId: 'charlie', totalSeconds: 10 },
     ]);
   });
 
-  it('breaks equal-minute ties by user id ascending', () => {
+  it('breaks ties by user id ascending', () => {
     expect(
       normalizeLeaderboardScores([
-        { userId: 'zeta', totalMinutes: 60 },
-        { userId: 'alpha', totalMinutes: 60 },
-        { userId: 'mike', totalMinutes: 60 },
-      ]),
-    ).toEqual([
-      { userId: 'alpha', totalMinutes: 60 },
-      { userId: 'mike', totalMinutes: 60 },
-      { userId: 'zeta', totalMinutes: 60 },
-    ]);
+        { userId: 'zeta', totalSeconds: 60 },
+        { userId: 'alpha', totalSeconds: 60 },
+        { userId: 'mike', totalSeconds: 60 },
+      ]).map((r) => r.userId),
+    ).toEqual(['alpha', 'mike', 'zeta']);
   });
 });

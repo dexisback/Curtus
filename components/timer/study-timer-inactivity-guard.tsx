@@ -19,7 +19,12 @@ export default function StudyTimerInactivityGuard({
   promptAfterSeconds = ONE_HOUR_SECONDS,
   responseWindowSeconds = RESPONSE_WINDOW_SECONDS,
 }: Props) {
-  const { active, elapsedSeconds, busy, toggle } = useStudyTimer();
+  const {
+    active,
+    sessionElapsedSeconds: elapsedSeconds,
+    busy,
+    toggle,
+  } = useStudyTimer();
 
   const [open, setOpen] = useState(false);
   const [deadlineMs, setDeadlineMs] = useState<number | null>(null);
@@ -28,6 +33,9 @@ export default function StudyTimerInactivityGuard({
   // Tracks the next elapsed-second threshold at which we should prompt.
   const nextPromptAtSecondsRef = useRef<number>(promptAfterSeconds);
   const autoStopFiredRef = useRef(false);
+  const promptedAtRef = useRef(0);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const confirmRef = useRef(() => {});
 
   // When timer stops, reset schedule (avoid redundant setState).
   useEffect(() => {
@@ -50,6 +58,7 @@ export default function StudyTimerInactivityGuard({
 
     autoStopFiredRef.current = false;
     const now = Date.now();
+    promptedAtRef.current = now;
     queueMicrotask(() => {
       setOpen(true);
       setNowMs(now);
@@ -87,7 +96,8 @@ export default function StudyTimerInactivityGuard({
 
     void (async () => {
       try {
-        await toggle();
+        // nobody answered, so stop counting from when we asked
+        await toggle({ endedAtMs: promptedAtRef.current });
       } catch {
         // ignore
       }
@@ -101,11 +111,32 @@ export default function StudyTimerInactivityGuard({
     nextPromptAtSecondsRef.current = Math.max(nextMultiple, current + 1);
   };
 
-  const confirmStillWorking = () => {
+  const dismiss = () => {
     scheduleNextPrompt();
     setOpen(false);
     setDeadlineMs(null);
   };
+
+  const confirmStillWorking = () => {
+    dismiss();
+    channelRef.current?.postMessage('confirmed');
+  };
+
+  useEffect(() => {
+    confirmRef.current = dismiss;
+  });
+
+  // answering in one tab answers for all of them
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('curtus:timer-guard');
+    channel.onmessage = () => confirmRef.current();
+    channelRef.current = channel;
+    return () => {
+      channelRef.current = null;
+      channel.close();
+    };
+  }, []);
 
   const stopNow = async () => {
     scheduleNextPrompt();

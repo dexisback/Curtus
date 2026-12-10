@@ -6,6 +6,7 @@ import { m } from 'motion/react';
 import { useMobileNav } from '@/components/mobile-nav-context';
 import { useSound } from '@/components/sound-provider';
 import { useStudyTimer } from '@/components/study-timer-provider';
+import ActiveRoomPill from '@/components/room/active-room-pill';
 import SoundToggle from '@/components/sound-toggle';
 import ThemeToggle from '@/components/theme-toggle';
 import ProfileDropdown from '@/components/profileDropdown';
@@ -57,9 +58,11 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
       <m.nav
         initial={false}
         id="dashboard-top-nav-controls"
-        className="shadow-float relative z-[138] ml-auto flex w-fit max-w-[min(100%,20rem)] items-center gap-0.5 rounded-2xl border border-border/50 bg-card/92 py-1 pl-1 pr-1 backdrop-blur-md
+        className="shadow-float relative z-[138] ml-auto flex w-fit max-w-full min-w-0 items-center gap-0.5 rounded-2xl border border-border/50 bg-card/92 py-1 pl-1 pr-1 backdrop-blur-md
           lg:ml-0"
       >
+        <ActiveRoomPill />
+
         {ddayText ? (
           <div
             className="hidden sm:flex items-center justify-center px-2.5 h-10 rounded-xl bg-transparent text-[11px] font-semibold tabular-nums text-muted-foreground"

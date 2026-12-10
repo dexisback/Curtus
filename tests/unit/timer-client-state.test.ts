@@ -8,6 +8,7 @@ describe('timer client state normalization', () => {
   it('normalizes unknown payload into deterministic defaults', () => {
     expect(normalizeTimerPayload(undefined)).toEqual({
       active: false,
+      sessionId: null,
       startedAtMs: null,
       todaySeconds: 0,
       dayKey: null,

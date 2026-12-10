@@ -31,7 +31,8 @@ export async function GET() {
         );
       }
 
-      const secret = process.env.BETTER_AUTH_SECRET;
+      const secret =
+        process.env.SOCKET_TOKEN_SECRET || process.env.BETTER_AUTH_SECRET;
       if (!secret) {
         log.error('Socket token secret missing', {
           event_name: 'api.socket.token.secret_missing',

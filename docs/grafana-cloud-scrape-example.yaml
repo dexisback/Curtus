@@ -8,6 +8,9 @@ scrape_configs:
       - targets:
           - studywithme-socket.onrender.com
     scheme: https
+    authorization:
+      type: Bearer
+      credentials: <METRICS_TOKEN from the socket service env>
     relabel_configs:
       - source_labels: [__address__]
         target_label: service
