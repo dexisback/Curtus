@@ -64,3 +64,10 @@ sounds/*
 sounds/**
 sounds/**/*
 /skills-lock.json
+
+# local media and scratch work
+/curtus-demo/
+/*.mp4
+/*.aac
+/*.png
+/REPORT.md

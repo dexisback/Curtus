@@ -4,14 +4,12 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { m } from 'motion/react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudyTimer } from '@/components/study-timer-provider';
-import { connectWithAuth } from '@/lib/socket';
 import { mergeSelfStudyTimer, TIMER_POLL_INTERVAL_MS } from '@/lib/timer-sync';
 import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
 import ProfileModal, { type ProfileModalUser } from './profile-modal';
 import RoomLeaderboardCarousel, {
   type RoomTimerBoard,
 } from './room-leaderboard-carousel';
-import { useDashboardRoomVideo } from './use-dashboard-room-video';
 
 const LB_OUTER = 22;
 const LB_GAP = 14;
@@ -57,13 +55,6 @@ export default function Leaderboard({
   const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const [boards, setBoards] = useState(initialBoards);
   const [selected, setSelected] = useState<ProfileModalUser | null>(null);
-  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(
-    initialBoards[0]?.id ?? null,
-  );
-  const [activeVideoEnabledUserIds, setActiveVideoEnabledUserIds] = useState<
-    string[]
-  >([]);
-
   const displayBoards = useMemo(
     () =>
       mergeSelfStudyTimer(boards, currentUserId, {
@@ -73,26 +64,6 @@ export default function Leaderboard({
       }),
     [boards, currentUserId, active, startedAtMs, todaySeconds],
   );
-
-  const activeBoardId = useMemo(() => {
-    if (displayBoards.length === 0) return null;
-    if (
-      selectedBoardId &&
-      displayBoards.some((board) => board.id === selectedBoardId)
-    ) {
-      return selectedBoardId;
-    }
-    return displayBoards[0].id;
-  }, [selectedBoardId, displayBoards]);
-
-  const activeBoard = activeBoardId
-    ? (displayBoards.find((board) => board.id === activeBoardId) ?? null)
-    : null;
-  const { streamForMember, hasVideoForMember } = useDashboardRoomVideo({
-    roomId: activeBoard?.id ?? null,
-    videoEnabledUserIds: activeVideoEnabledUserIds,
-    currentUserId,
-  });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided boards prop changes
@@ -169,35 +140,6 @@ export default function Leaderboard({
     };
   }, []);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale video members when switching boards, before re-subscribing
-    setActiveVideoEnabledUserIds([]);
-    const socket = connectWithAuth();
-    if (!socket || !activeBoardId) return;
-
-    const onPresence = (payload: {
-      roomId: string;
-      memberIds: string[];
-      studyingUserIds: string[];
-      videoEnabledUserIds: string[];
-      todayMinutes: Record<string, number>;
-      todaySeconds: Record<string, number>;
-      sessionStartedAt: Record<string, string | null>;
-    }) => {
-      if (payload.roomId !== activeBoardId) return;
-      setActiveVideoEnabledUserIds(payload.videoEnabledUserIds);
-    };
-
-    socket.on('presence', onPresence);
-    if (socket.connected) {
-      socket.emit('presence:refresh');
-    }
-
-    return () => {
-      socket.off('presence', onPresence);
-    };
-  }, [activeBoardId]);
-
   const openProfile = useCallback((u: RoomTimerBoard['members'][number]) => {
     setSelected(toProfileUser(u));
   }, []);
@@ -239,9 +181,6 @@ export default function Leaderboard({
                   compact
                   currentUserId={currentUserId}
                   onMemberClick={openProfile}
-                  onBoardChange={(board) => setSelectedBoardId(board.id)}
-                  streamForMember={streamForMember}
-                  hasVideoForMember={hasVideoForMember}
                 />
               ) : (
                 <div className="app-empty-atmosphere mx-1.5 mb-1.5 mt-1 flex h-full min-h-[7.5rem] items-center justify-center rounded-[14px] px-4">

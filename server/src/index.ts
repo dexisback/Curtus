@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
-import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage } from 'node:http';
 
 import { parse as parseCookieHeader } from 'cookie';
 import { Server } from 'socket.io';
@@ -8,7 +9,7 @@ import { Server } from 'socket.io';
 import { prisma } from './db.js';
 import { redis } from './redis.js';
 import { logger } from './logger.js';
-import { verifySocketAuthToken } from './socket-auth-token.js';
+import { verifyWithAnySecret } from './socket-auth-token.js';
 import { initServerObservability, withSocketSpan } from './observability.js';
 import {
   metricsContentType,
@@ -25,26 +26,18 @@ import {
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from './events.js';
-import { getSocketCorsOrigins } from './auth-urls.js';
+import { createOriginChecker } from './auth-urls.js';
 
 const port = Number(process.env.PORT ?? 4001);
-const socketCorsOrigins = getSocketCorsOrigins();
-const socketCorsOriginSet = new Set(socketCorsOrigins);
+const isAllowedOrigin = createOriginChecker();
 const recentConnectionByUser = new Map<string, number>();
 
-function isAllowedOrigin(origin: string | undefined): boolean {
-  if (!origin) return false;
-  if (socketCorsOriginSet.has(origin)) return true;
-  try {
-    const { hostname, protocol } = new URL(origin);
-    if (protocol !== 'https:' && protocol !== 'http:') return false;
-    // Allow Vercel deployment hosts in production (preview + prod aliases).
-    if (hostname === 'vercel.app' || hostname.endsWith('.vercel.app'))
-      return true;
-  } catch {
-    return false;
-  }
-  return false;
+function hasMetricsAccess(request: IncomingMessage): boolean {
+  const token = process.env.METRICS_TOKEN;
+  if (!token) return process.env.NODE_ENV !== 'production';
+  const given = Buffer.from(request.headers.authorization ?? '');
+  const expected = Buffer.from(`Bearer ${token}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 const httpServer = createServer(async (request, response) => {
@@ -135,6 +128,11 @@ const httpServer = createServer(async (request, response) => {
   }
 
   if (normalizedPath === '/metrics') {
+    if (!hasMetricsAccess(request)) {
+      response.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
+      response.end('unauthorized');
+      return;
+    }
     try {
       const body = await renderMetrics();
       response.writeHead(200, {
@@ -156,32 +154,6 @@ const httpServer = createServer(async (request, response) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
       response.end('metrics_unavailable');
     }
-    return;
-  }
-
-  if (normalizedPath === '/diag') {
-    const body = JSON.stringify(
-      {
-        timestamp: new Date().toISOString(),
-        environment: process.env.NODE_ENV ?? 'unknown',
-        origins: socketCorsOrigins,
-        originCount: socketCorsOrigins.length,
-        rawCorsOrigins: process.env.CORS_ORIGINS ?? null,
-      },
-      null,
-      2,
-    );
-
-    response.writeHead(200, {
-      'content-type': 'application/json; charset=utf-8',
-      'content-length': Buffer.byteLength(body),
-      ...(allowedOrigin
-        ? { 'access-control-allow-origin': allowedOrigin }
-        : {}),
-      ...(allowedOrigin ? { 'access-control-allow-credentials': 'true' } : {}),
-      vary: 'Origin',
-    });
-    response.end(body);
     return;
   }
 
@@ -281,13 +253,12 @@ io.use(async (socket, next) => {
             typeof socket.handshake.auth.socketToken === 'string'
               ? socket.handshake.auth.socketToken
               : null;
-          const secret = process.env.BETTER_AUTH_SECRET;
-          if (!socketToken || !secret) {
+          if (!socketToken) {
             reject('Missing socket authentication.');
             return;
           }
 
-          const verifiedUserId = verifySocketAuthToken(socketToken, secret);
+          const verifiedUserId = verifyWithAnySecret(socketToken);
           if (!verifiedUserId) {
             reject('Invalid socket authentication token.');
             return;
