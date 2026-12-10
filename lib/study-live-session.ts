@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { prisma } from '@/lib/db';
+import { publishRealtime } from '@/lib/realtime-bridge';
 import { redis } from '@/lib/redis';
 import { finalizeSession, type FinalizeResult } from '@/lib/timer/finalize';
 import { buildTimerState, type TimerState } from '@/lib/timer-state';
@@ -72,6 +73,7 @@ async function closeLiveTimer(
       redis.del(redisKeys.liveTimerSeen(userId)),
       redis.srem(redisKeys.liveTimerUsers, userId),
     ]);
+    publishRealtime({ type: 'timer.changed', userId });
     return result;
   } catch (error) {
     await redis.set(liveKey, live, { nx: true, ex: LIVE_TIMER_TTL_SECONDS });
@@ -132,6 +134,7 @@ export async function startLiveStudySession(
       }),
       redis.sadd(redisKeys.liveTimerUsers, userId),
     ]);
+    publishRealtime({ type: 'timer.changed', userId });
   }
   return { ok: true };
 }

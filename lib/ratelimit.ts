@@ -30,6 +30,7 @@ export const limiters = {
   roomsJoin: make('1 m', 30),
   roomsList: make('1 m', 60),
   roomsRead: make('1 m', 120),
+  videoToken: make('1 m', 20),
   leaderboardRead: make('1 m', 120),
   statsRead: make('1 m', 60),
   tasksWrite: make('1 m', 30),

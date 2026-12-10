@@ -1,7 +1,10 @@
-import { Ratelimit } from "@upstash/ratelimit";
-import { redis } from "./redis.js";
+import { Ratelimit } from '@upstash/ratelimit';
+import { redis } from './redis.js';
 
-function make(window: Parameters<typeof Ratelimit.slidingWindow>[1], max: number): Pick<Ratelimit, "limit"> {
+function make(
+  window: Parameters<typeof Ratelimit.slidingWindow>[1],
+  max: number,
+): Pick<Ratelimit, 'limit'> {
   return new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(max, window),
@@ -10,15 +13,13 @@ function make(window: Parameters<typeof Ratelimit.slidingWindow>[1], max: number
 }
 
 export const socketLimiters = {
-  chatSend: make("10 s", 20),
-  pingSend: make("60 s", 10),
-  roomJoin: make("60 s", 30),
-  sessionStarted: make("60 s", 6),
-  presenceRefresh: make("10 s", 30),
+  chatSend: make('10 s', 20),
+  roomJoin: make('60 s', 30),
+  roomWatch: make('60 s', 30),
 };
 
 export async function socketAllow(
-  limiter: Pick<Ratelimit, "limit">,
+  limiter: Pick<Ratelimit, 'limit'>,
   key: string,
 ): Promise<boolean> {
   try {
@@ -30,4 +31,3 @@ export async function socketAllow(
 }
 
 // — ratelimit.ts: Upstash sliding windows for hot socket events; socketAllow fails open if limiter errors.
-

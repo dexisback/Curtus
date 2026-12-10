@@ -10,7 +10,8 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
-import { requestPresenceRefresh } from '@/lib/socket';
+import { useActiveRoom } from '@/components/room/active-room-provider';
+import { getSocket } from '@/lib/socket';
 import { sinceTodayMs, TIMER_POLL_INTERVAL_MS } from '@/lib/timer-sync';
 import {
   normalizeTimerPayload,
@@ -81,6 +82,12 @@ export function StudyTimerProvider({
   const [timer, setTimer] = useState(IDLE);
   const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const activeRoomId = useActiveRoom().room?.id ?? null;
+  const activeRoomIdRef = useRef(activeRoomId);
+
+  useEffect(() => {
+    activeRoomIdRef.current = activeRoomId;
+  }, [activeRoomId]);
 
   const timerRef = useRef(IDLE);
   const busyRef = useRef(false);
@@ -163,7 +170,7 @@ export function StudyTimerProvider({
                   ? new Date(endedAtMs).toISOString()
                   : undefined,
               }
-            : { action: 'start' },
+            : { action: 'start', roomId: activeRoomIdRef.current },
         );
         const data = (await res.json().catch(() => ({}))) as {
           timer?: TimerPayload;
@@ -183,7 +190,6 @@ export function StudyTimerProvider({
         }
         channelRef.current?.postMessage('changed');
         notifyStatsChanged();
-        requestPresenceRefresh();
       } catch {
         versionRef.current += 1;
         commit(previous);
@@ -215,6 +221,19 @@ export function StudyTimerProvider({
     };
   }, [refresh]);
 
+  // other devices, pushed by the socket server
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onChanged = () => {
+      if (!busyRef.current) void refresh();
+    };
+    socket.on('timer:changed', onChanged);
+    return () => {
+      socket.off('timer:changed', onChanged);
+    };
+  }, [refresh]);
+
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh();
@@ -238,7 +257,11 @@ export function StudyTimerProvider({
     if (!sessionId) return;
     const beat = async () => {
       try {
-        const res = await postTimer({ action: 'heartbeat', sessionId });
+        const res = await postTimer({
+          action: 'heartbeat',
+          sessionId,
+          roomId: activeRoomId,
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           active?: boolean;
@@ -257,7 +280,8 @@ export function StudyTimerProvider({
       clearInterval(id);
       window.removeEventListener('online', beat);
     };
-  }, [runningSessionId, refresh]);
+    // entering a room beats right away, so the session is credited to it
+  }, [runningSessionId, activeRoomId, refresh]);
 
   useEffect(() => {
     if (!timer.active) return;

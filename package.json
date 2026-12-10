@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
     "postinstall": "prisma generate",
     "db:seed": "node --env-file=.env prisma/seed.mjs",
     "prepare": "husky install",
@@ -45,6 +46,8 @@
     "clsx": "^2.1.1",
     "dotenv": "^17.3.1",
     "gsap": "^3.14.2",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^0.577.0",
     "motion": "^12.36.0",
     "next": "^16.3.5",
@@ -62,6 +65,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20.19.37",
     "@types/react": "^19",
@@ -71,6 +75,7 @@
     "eslint-config-next": "16.1.6",
     "husky": "^8.0.0",
     "lint-staged": "^16.4.0",
+    "pg": "^8.23.1",
     "prettier": "^3.8.3",
     "prisma": "^7.5.0",
     "react-doctor": "^0.9.14",

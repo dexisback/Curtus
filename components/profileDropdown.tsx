@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { signOut } from '@/lib/auth-client';
 import { useSound } from '@/components/sound-provider';
+import { useActiveRoom } from '@/components/room/active-room-provider';
+import { disconnectSocket } from '@/lib/socket';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 import { clearDashboardLecture } from '@/lib/dashboard-lecture';
 
@@ -25,6 +27,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { play } = useSound();
+  const { exit: exitRoom } = useActiveRoom();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -39,6 +42,8 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
   async function handleSignOut() {
     play('modalClose');
     clearDashboardLecture();
+    exitRoom();
+    disconnectSocket();
     await signOut({
       fetchOptions: {
         onSuccess: () => router.replace('/login'),

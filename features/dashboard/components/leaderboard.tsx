@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { m } from 'motion/react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudyTimer } from '@/components/study-timer-provider';
-import { mergeSelfStudyTimer, TIMER_POLL_INTERVAL_MS } from '@/lib/timer-sync';
+import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
+import { mergeSelfStudyTimer } from '@/lib/timer-sync';
 import { SPRING_DRAG_RELEASE, SPRING_HOVER } from '@/lib/ui-motion';
 import ProfileModal, { type ProfileModalUser } from './profile-modal';
 import RoomLeaderboardCarousel, {
@@ -53,7 +54,7 @@ export default function Leaderboard({
 }) {
   const allowPanelDrag = useMediaQuery('(min-width: 1024px)');
   const { active, startedAtMs, todaySeconds } = useStudyTimer();
-  const [boards, setBoards] = useState(initialBoards);
+  const boards = useLiveRoomBoards('dashboard', initialBoards);
   const [selected, setSelected] = useState<ProfileModalUser | null>(null);
   const displayBoards = useMemo(
     () =>
@@ -64,81 +65,6 @@ export default function Leaderboard({
       }),
     [boards, currentUserId, active, startedAtMs, todaySeconds],
   );
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided boards prop changes
-    setBoards(initialBoards);
-  }, [initialBoards]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-    let inFlight = false;
-    let queued = false;
-
-    async function pull() {
-      if (inFlight) {
-        queued = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        const res = await fetch('/api/room-boards?mode=dashboard', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { boards?: RoomTimerBoard[] };
-        if (data.boards) setBoards(data.boards);
-      } catch {
-        /* ignore */
-      } finally {
-        inFlight = false;
-        if (!cancelled && queued) {
-          queued = false;
-          void pull();
-        }
-      }
-    }
-
-    function clearPoll() {
-      if (intervalId !== undefined) {
-        clearInterval(intervalId);
-        intervalId = undefined;
-      }
-    }
-
-    function startPollIfVisible() {
-      clearPoll();
-      if (
-        typeof document === 'undefined' ||
-        document.visibilityState !== 'visible'
-      )
-        return;
-      intervalId = setInterval(() => void pull(), TIMER_POLL_INTERVAL_MS);
-    }
-
-    const onStats = () => void pull();
-    const onVis = () => {
-      if (document.visibilityState === 'visible') {
-        void pull();
-        startPollIfVisible();
-      } else {
-        clearPoll();
-      }
-    };
-
-    void pull();
-    startPollIfVisible();
-    window.addEventListener('study-stats-changed', onStats);
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelled = true;
-      clearPoll();
-      window.removeEventListener('study-stats-changed', onStats);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, []);
 
   const openProfile = useCallback((u: RoomTimerBoard['members'][number]) => {
     setSelected(toProfileUser(u));

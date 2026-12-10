@@ -40,7 +40,19 @@ declare global {
 
       // Frontend assets/config
       NEXT_PUBLIC_SOUNDS_BASE_URL?: string;
-      NEXT_PUBLIC_RTC_ICE_SERVERS_JSON?: string;
+
+      // Video (LiveKit)
+      LIVEKIT_URL?: string;
+      LIVEKIT_API_KEY?: string;
+      LIVEKIT_API_SECRET?: string;
+
+      // Web app <-> socket server
+      INTERNAL_EVENTS_SECRET?: string;
+      SOCKET_TOKEN_SECRET?: string;
+      SOCKET_INTERNAL_URL?: string;
+      SOCKET_ALLOWED_ORIGINS?: string;
+      METRICS_TOKEN?: string;
+      ROOM_CAMERA_LIMIT?: string;
 
       // Observability
       OBS_ENABLED?: 'true' | 'false';

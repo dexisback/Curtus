@@ -27,6 +27,13 @@ import {
   type ServerToClientEvents,
 } from './events.js';
 import { createOriginChecker } from './auth-urls.js';
+import { handleInternalEventRequest } from './internal-events.js';
+import { removeLegacyRoomKeys } from './legacy-cleanup.js';
+import { INTERNAL_EVENTS_PATH } from '../../shared/internal-events.js';
+import {
+  CLIENT_OUTDATED,
+  PROTOCOL_VERSION,
+} from '../../shared/realtime-protocol.js';
 
 const port = Number(process.env.PORT ?? 4001);
 const isAllowedOrigin = createOriginChecker();
@@ -70,6 +77,11 @@ const httpServer = createServer(async (request, response) => {
       vary: 'Origin',
     });
     response.end();
+    return;
+  }
+
+  if (normalizedPath === INTERNAL_EVENTS_PATH && request.method === 'POST') {
+    await handleInternalEventRequest(request, response, realtime.apply);
     return;
   }
 
@@ -213,6 +225,11 @@ io.use(async (socket, next) => {
     });
     next(new Error(reason));
   };
+  // tabs still running the old app reload when they see this
+  if (socket.handshake.auth?.v !== PROTOCOL_VERSION) {
+    next(new Error(CLIENT_OUTDATED));
+    return;
+  }
   try {
     await withSocketSpan(
       'socket.auth',
@@ -284,8 +301,6 @@ io.use(async (socket, next) => {
 
         socket.data.userId = userId;
         socket.data.userName = userName ?? 'Unknown';
-        socket.data.joinedRoomIds = [];
-        socket.data.roomJoinReasons = {};
         socket.data.requestId = requestId;
         socket.join(`user:${userId}`);
 
@@ -322,7 +337,7 @@ io.use(async (socket, next) => {
   }
 });
 
-registerSocketEvents(io);
+const realtime = registerSocketEvents(io);
 
 let shuttingDown = false;
 
@@ -332,8 +347,6 @@ async function shutdown(signal: string) {
   logger.info('Shutdown signal received', { signal });
 
   httpServer.close();
-
-  io.emit('room:error', { message: 'server_shutdown' });
 
   await new Promise<void>((resolve) => {
     const timeout = setTimeout(() => {
@@ -376,6 +389,9 @@ void initServerObservability()
   .then(() => {
     httpServer.listen(port, () => {
       logger.info('StudyWithMe socket server listening', { port });
+      void removeLegacyRoomKeys().catch((error) => {
+        logger.warn('Legacy key cleanup failed', { error: String(error) });
+      });
     });
   })
   .catch((error) => {

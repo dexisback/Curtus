@@ -2,6 +2,7 @@
 
 import { Toaster } from 'sonner';
 import MotionProvider from '@/components/motion-provider';
+import ActiveRoomProvider from '@/components/room/active-room-provider';
 import { ServerUserSettingsProvider } from '@/components/server-user-settings';
 
 import { SoundProvider } from '@/components/sound-provider';
@@ -39,12 +40,14 @@ export default function Providers({
         <ThemeProvider>
           <AppToaster />
           <SoundProvider>
-            <StudyTimerProvider>
-              <WhiteNoiseProvider>
-                {children}
-                <StudyTimerInactivityGuard />
-              </WhiteNoiseProvider>
-            </StudyTimerProvider>
+            <ActiveRoomProvider>
+              <StudyTimerProvider>
+                <WhiteNoiseProvider>
+                  {children}
+                  <StudyTimerInactivityGuard />
+                </WhiteNoiseProvider>
+              </StudyTimerProvider>
+            </ActiveRoomProvider>
           </SoundProvider>
         </ThemeProvider>
       </ServerUserSettingsProvider>

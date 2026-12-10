@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { m, AnimatePresence } from 'motion/react';
 import {
@@ -12,7 +12,9 @@ import {
   Video,
 } from 'lucide-react';
 import { useStudyTimer } from '@/components/study-timer-provider';
-import { mergeSelfStudyTimer, TIMER_POLL_INTERVAL_MS } from '@/lib/timer-sync';
+import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
+import { parseRoomCodeInput } from '@/lib/room-code';
+import { mergeSelfStudyTimer } from '@/lib/timer-sync';
 import RoomLeaderboardCarousel, {
   type RoomTimerBoard,
 } from '@/features/dashboard/components/room-leaderboard-carousel';
@@ -116,7 +118,7 @@ export default function RoomsClient({
 }: Props) {
   const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const router = useRouter();
-  const [boards, setBoards] = useState(initialBoards);
+  const boards = useLiveRoomBoards('rooms', initialBoards);
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,91 +134,20 @@ export default function RoomsClient({
     [boards, currentUserId, active, startedAtMs, todaySeconds],
   );
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync when the server-provided boards prop changes
-    setBoards(initialBoards);
-  }, [initialBoards]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-    let inFlight = false;
-    let queued = false;
-
-    async function pull() {
-      if (inFlight) {
-        queued = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        const res = await fetch('/api/room-boards?mode=rooms', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { boards?: typeof initialBoards };
-        if (data.boards) setBoards(data.boards);
-      } catch {
-        /* ignore */
-      } finally {
-        inFlight = false;
-        if (!cancelled && queued) {
-          queued = false;
-          void pull();
-        }
-      }
-    }
-
-    function clearPoll() {
-      if (intervalId !== undefined) {
-        clearInterval(intervalId);
-        intervalId = undefined;
-      }
-    }
-
-    function startPollIfVisible() {
-      clearPoll();
-      if (
-        typeof document === 'undefined' ||
-        document.visibilityState !== 'visible'
-      )
-        return;
-      intervalId = setInterval(() => void pull(), TIMER_POLL_INTERVAL_MS);
-    }
-
-    const onStats = () => void pull();
-    const onVis = () => {
-      if (document.visibilityState === 'visible') {
-        void pull();
-        startPollIfVisible();
-      } else {
-        clearPoll();
-      }
-    };
-
-    void pull();
-    startPollIfVisible();
-    window.addEventListener('study-stats-changed', onStats);
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelled = true;
-      clearPoll();
-      window.removeEventListener('study-stats-changed', onStats);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, []);
-
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
-    if (!joinCode.trim()) return;
+    if (!joinCode) return;
+    if (joinCode.length < 4) {
+      setError('That code looks too short.');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
       const res = await fetch('/api/rooms/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: joinCode.trim() }),
+        body: JSON.stringify({ code: joinCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -224,6 +155,8 @@ export default function RoomsClient({
         return;
       }
       router.push(`/room/${data.code}`);
+    } catch {
+      setError("Couldn't reach the server. Try again.");
     } finally {
       setBusy(false);
     }
@@ -265,11 +198,17 @@ export default function RoomsClient({
                   />
                   <input
                     type="text"
-                    placeholder="Room code"
+                    placeholder="Room code or invite link"
                     aria-label="Room code"
+                    aria-invalid={Boolean(error)}
                     value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value)}
-                    maxLength={12}
+                    onChange={(e) => {
+                      setJoinCode(parseRoomCodeInput(e.target.value));
+                      setError(null);
+                    }}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
                     required
                     className="min-h-[42px] w-full rounded-md border border-border/70 bg-background py-2 pl-8 pr-3 text-[12px]
                       text-foreground placeholder:text-muted-foreground/50
@@ -279,7 +218,7 @@ export default function RoomsClient({
                 <m.button
                   type="submit"
                   whileTap={{ scale: 0.96 }}
-                  disabled={busy || !joinCode.trim()}
+                  disabled={busy || !joinCode}
                   className="app-cta-surface min-h-[42px] w-full shrink-0 rounded-[6px] px-4 py-2 text-[11.5px] font-medium text-cta-foreground
                     disabled:pointer-events-none disabled:opacity-50 sm:w-auto"
                 >

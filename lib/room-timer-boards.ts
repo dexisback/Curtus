@@ -1,75 +1,38 @@
 import { prisma } from '@/lib/db';
 import { redis } from '@/lib/redis';
 import { ROOM_BOARD_MEMBER_PREVIEW_LIMIT } from '@/lib/dashboard-room';
-import { redisKeys } from '@/shared/redis-keys';
-import { getStudyDate, studyDayStart, toDbDate } from '@/shared/study-day';
+import { initialsFromName } from '@/lib/initials';
+import { getStudyDate, toDbDate } from '@/shared/study-day';
 import {
-  isTimerStale,
-  type LiveTimer,
-  type LiveTimerSeen,
-} from '@/shared/timer';
-
-function initialsFromName(displayName: string) {
-  const parts = displayName.trim().split(/\s+/);
-  if (parts.length === 0) return '??';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+  buildStudyStates,
+  liveTimerKeys,
+  type StudyState,
+} from '@/shared/study-state';
 
 export type RoomBoardsMode = 'dashboard' | 'rooms';
-
-export type MemberStudyState = {
-  todaySeconds: number;
-  /** Start of the running session, clamped to today. Null when not studying. */
-  studyingSince: string | null;
-};
 
 /** Today's completed seconds and running timer for each user. */
 export async function getStudyStates(
   userIds: string[],
-): Promise<Map<string, MemberStudyState>> {
+): Promise<Map<string, StudyState>> {
   if (userIds.length === 0) return new Map();
   const today = getStudyDate(new Date());
-  const dayStartMs = studyDayStart(today).getTime();
 
-  const rows = await prisma.dailyStats.findMany({
-    where: { userId: { in: userIds }, studyDate: toDbDate(today) },
-    select: { userId: true, totalSeconds: true },
-  });
-  const secondsByUser = new Map(rows.map((r) => [r.userId, r.totalSeconds]));
+  const [todayRows, liveValues] = await Promise.all([
+    prisma.dailyStats.findMany({
+      where: { userId: { in: userIds }, studyDate: toDbDate(today) },
+      select: { userId: true, totalSeconds: true },
+    }),
+    redis
+      ? redis.mget<unknown[]>(...liveTimerKeys(userIds)).catch((err) => {
+          // Keep board APIs and RSC pages resilient when Upstash fetch throws (can surface as ErrorEvent).
+          console.warn('[room-boards] live session read failed', err);
+          return [];
+        })
+      : [],
+  ]);
 
-  const liveByUser = new Map<string, string>();
-  if (redis) {
-    try {
-      const values = await redis.mget<(LiveTimer | LiveTimerSeen | null)[]>(
-        ...userIds.map(redisKeys.liveTimer),
-        ...userIds.map(redisKeys.liveTimerSeen),
-      );
-      userIds.forEach((id, i) => {
-        const live = values[i] as LiveTimer | null;
-        const seen = values[userIds.length + i] as LiveTimerSeen | null;
-        if (!live || isTimerStale(live, seen)) return;
-        const since = Math.max(Date.parse(live.startedAt), dayStartMs);
-        liveByUser.set(id, new Date(since).toISOString());
-      });
-    } catch (err) {
-      // Keep board APIs and RSC pages resilient when Upstash fetch throws (can surface as ErrorEvent).
-      console.warn(
-        '[room-boards] live session read failed; continuing without live status',
-        err,
-      );
-    }
-  }
-
-  return new Map(
-    userIds.map((id) => [
-      id,
-      {
-        todaySeconds: secondsByUser.get(id) ?? 0,
-        studyingSince: liveByUser.get(id) ?? null,
-      },
-    ]),
-  );
+  return buildStudyStates({ userIds, today, todayRows, liveValues });
 }
 
 const boardRoomSelect = {
