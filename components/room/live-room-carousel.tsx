@@ -46,11 +46,13 @@ export default function LiveRoomCarousel({
   boards,
   currentUserId,
   compact,
+  stage,
   onMemberClick,
 }: {
   boards: RoomTimerBoard[];
   currentUserId: string;
   compact?: boolean;
+  stage?: boolean;
   onMemberClick?: (member: RoomTimerMember) => void;
 }) {
   const session = useActiveRoom();
@@ -111,6 +113,7 @@ export default function LiveRoomCarousel({
       boardId={current.id}
       onBoardChange={(board) => setPickedId(board.id)}
       compact={compact}
+      stage={stage}
       onMemberClick={onMemberClick}
       currentUserId={currentUserId}
       videoForMember={videoForMember}

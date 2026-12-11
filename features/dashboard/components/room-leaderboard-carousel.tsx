@@ -68,6 +68,13 @@ function MemberClock({ member }: { member: RoomTimerMember }) {
   return formatClock(completed + running);
 }
 
+/** Room page: tiles share the space, centered while they fit. */
+function stageColumns(count: number) {
+  if (count <= 1) return 'mx-auto w-full max-w-2xl grid-cols-1';
+  if (count <= 4) return 'mx-auto w-full max-w-5xl grid-cols-2';
+  return 'mx-auto w-full max-w-5xl grid-cols-2 xl:grid-cols-3';
+}
+
 /** Longest-running session first, then most time today. */
 function byStudyTime(a: RoomTimerMember, b: RoomTimerMember) {
   if (a.active !== b.active) return a.active ? -1 : 1;
@@ -120,9 +127,11 @@ function SelfMediaButton({
 function LiveTileContent({
   member,
   video,
+  stage,
 }: {
   member: RoomTimerMember;
   video: Extract<TileVideo, { state: 'live' }>;
+  stage: boolean;
 }) {
   return (
     <>
@@ -135,10 +144,20 @@ function LiveTileContent({
         aria-hidden
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-1.5 px-2 text-center">
-        <p className="truncate text-[10.5px] font-medium text-white drop-shadow-sm">
+        <p
+          className={
+            'truncate font-medium text-white drop-shadow-sm ' +
+            (stage ? 'text-[11.5px] sm:text-[12.5px]' : 'text-[10.5px]')
+          }
+        >
           {member.name}
         </p>
-        <p className="tabular-nums text-[11px] font-semibold tracking-tight text-white/95 drop-shadow">
+        <p
+          className={
+            'tabular-nums font-semibold tracking-tight text-white/95 drop-shadow ' +
+            (stage ? 'text-[12.5px] sm:text-[14px]' : 'text-[11px]')
+          }
+        >
           <MemberClock member={member} />
         </p>
       </div>
@@ -155,32 +174,54 @@ function AvatarTileContent({
   member,
   video,
   compact,
+  stage,
   selfError,
   onRetryVideo,
 }: {
   member: RoomTimerMember;
   video: TileVideo;
   compact: boolean;
+  stage: boolean;
   selfError: string | null;
   onRetryVideo?: () => void;
 }) {
+  const avatarSize = stage
+    ? 'h-12 w-12 sm:h-16 sm:w-16'
+    : compact
+      ? 'h-9 w-9'
+      : 'h-10 w-10';
   return (
-    <div className="flex flex-col items-center justify-center px-2 py-2">
+    <div
+      className={
+        'flex flex-col items-center justify-center px-2 py-2' +
+        (stage ? ' flex-1' : '')
+      }
+    >
       <AvatarWithFallback
         name={member.name}
         src={member.image}
         initials={member.initials}
         className={
-          (compact ? 'h-9 w-9' : 'h-10 w-10') +
+          avatarSize +
           ' rounded-full [outline:1px_solid_rgba(0,0,0,0.08)]' +
           (video.state === 'connecting' ? ' animate-pulse' : '')
         }
         fallbackClassName="rounded-full bg-muted text-[11px] font-semibold text-foreground"
       />
-      <p className="mt-1 max-w-full truncate text-[10.5px] font-medium text-foreground/90">
+      <p
+        className={
+          'max-w-full truncate font-medium text-foreground/90 ' +
+          (stage ? 'mt-2 text-[11.5px] sm:text-[12.5px]' : 'mt-1 text-[10.5px]')
+        }
+      >
         {member.name}
       </p>
-      <p className="tabular-nums text-[12px] font-semibold tracking-tight text-foreground">
+      <p
+        className={
+          'tabular-nums font-semibold tracking-tight text-foreground ' +
+          (stage ? 'text-[13px] sm:text-[15px]' : 'text-[12px]')
+        }
+      >
         <MemberClock member={member} />
       </p>
       {video.state === 'connecting' ? (
@@ -213,6 +254,7 @@ export default function RoomLeaderboardCarousel({
   boards,
   boardId,
   compact = false,
+  stage = false,
   onMemberClick,
   onBoardChange,
   videoForMember,
@@ -224,6 +266,8 @@ export default function RoomLeaderboardCarousel({
   boards: RoomTimerBoard[];
   boardId: string;
   compact?: boolean;
+  /** Room page: no header of its own, tiles fill the space. */
+  stage?: boolean;
   onMemberClick?: (member: RoomTimerMember) => void;
   onBoardChange: (board: RoomTimerBoard) => void;
   videoForMember: (userId: string) => TileVideo;
@@ -249,39 +293,53 @@ export default function RoomLeaderboardCarousel({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-2.5 pb-2 pt-2.5">
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold tracking-tight text-foreground [text-wrap:balance]">
-            {current.roomName}
-          </p>
+      {stage ? null : (
+        <div className="flex items-center justify-between gap-2 border-b border-border/50 px-2.5 pb-2 pt-2.5">
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold tracking-tight text-foreground [text-wrap:balance]">
+              {current.roomName}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <m.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => showBoard(-1)}
+              className={BOARD_BUTTON}
+              aria-label="Previous room"
+            >
+              <ChevronLeft size={13} strokeWidth={1.8} />
+            </m.button>
+            <m.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => showBoard(1)}
+              className={BOARD_BUTTON}
+              aria-label="Next room"
+            >
+              <ChevronRight size={13} strokeWidth={1.8} />
+            </m.button>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <m.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={() => showBoard(-1)}
-            className={BOARD_BUTTON}
-            aria-label="Previous room"
-          >
-            <ChevronLeft size={13} strokeWidth={1.8} />
-          </m.button>
-          <m.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={() => showBoard(1)}
-            className={BOARD_BUTTON}
-            aria-label="Next room"
-          >
-            <ChevronRight size={13} strokeWidth={1.8} />
-          </m.button>
-        </div>
-      </div>
+      )}
 
       <div
-        className="min-h-0 flex-1 overflow-visible px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-y-auto"
+        className={
+          'min-h-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ' +
+          (stage
+            ? 'flex flex-col lg:overflow-y-auto'
+            : 'overflow-visible px-2 py-2 md:overflow-y-auto')
+        }
         style={{ msOverflowStyle: 'none' }}
       >
-        <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div
+          className={
+            'relative grid ' +
+            (stage
+              ? 'my-auto gap-3 ' + stageColumns(sortedMembers.length)
+              : 'grid-cols-2 gap-2 sm:grid-cols-3')
+          }
+        >
           <AnimatePresence key={current.id} mode="popLayout">
             {sortedMembers.map((member) => {
               const video = videoForMember(member.id);
@@ -332,7 +390,11 @@ export default function RoomLeaderboardCarousel({
                         : 'off'
                   }
                   className={
-                    'relative flex min-h-[7.5rem] w-full flex-col overflow-hidden rounded-[6px] border border-border/50 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
+                    'relative flex w-full flex-col overflow-hidden border border-border/50 text-left outline-none ' +
+                    (stage
+                      ? 'aspect-[4/3] rounded-[10px] sm:aspect-video '
+                      : 'min-h-[7.5rem] rounded-[6px] ') +
+                    'focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
                     (cardClickable ? 'cursor-pointer ' : '') +
                     (video.state === 'live'
                       ? 'bg-[#161925] ring-1 ring-[#161925]/90'
@@ -340,12 +402,17 @@ export default function RoomLeaderboardCarousel({
                   }
                 >
                   {video.state === 'live' ? (
-                    <LiveTileContent member={member} video={video} />
+                    <LiveTileContent
+                      member={member}
+                      video={video}
+                      stage={stage}
+                    />
                   ) : (
                     <AvatarTileContent
                       member={member}
                       video={video}
                       compact={compact}
+                      stage={stage}
                       selfError={selfError}
                       onRetryVideo={onRetryVideo}
                     />

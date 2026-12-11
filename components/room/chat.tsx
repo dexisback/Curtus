@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { m } from 'motion/react';
+import { ArrowUp } from 'lucide-react';
 import { emitWithAck, getSocket } from '@/lib/socket';
 import type { ChatMessagePayload } from '@/shared/realtime-protocol';
 
@@ -30,6 +32,22 @@ const PAGE_SIZE = 50;
 const MAX_ATTEMPTS = 3;
 /** Within this distance of the end, new messages keep the list scrolled down. */
 const STICK_TO_BOTTOM_PX = 80;
+
+const NAME_COLORS = [
+  'text-sky-700 dark:text-sky-300',
+  'text-violet-700 dark:text-violet-300',
+  'text-emerald-700 dark:text-emerald-300',
+  'text-amber-700 dark:text-amber-300',
+  'text-rose-700 dark:text-rose-300',
+  'text-teal-700 dark:text-teal-300',
+];
+
+/** Same color for the same person, every time. */
+function nameColor(userId: string) {
+  let hash = 0;
+  for (const char of userId) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return NAME_COLORS[Math.abs(hash) % NAME_COLORS.length];
+}
 
 function sameMessage(a: ChatMessage, b: ChatMessage) {
   return (
@@ -61,7 +79,7 @@ export default function Chat({
   const [input, setInput] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(initialMessages.length >= PAGE_SIZE);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const prependHeightRef = useRef<number | null>(null);
   const pendingRef = useRef(
@@ -221,19 +239,8 @@ export default function Chat({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {hasOlder && (
-        <button
-          type="button"
-          onClick={loadOlderMessages}
-          disabled={loadingOlder}
-          className="mb-1 w-full rounded-[8px] border border-border/50 bg-background/70 py-1 text-[10.5px] text-muted-foreground transition-colors hover:bg-accent/40"
-        >
-          {loadingOlder ? 'Loading…' : 'Load older messages'}
-        </button>
-      )}
-
-      <ul
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
         ref={listRef}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -241,40 +248,74 @@ export default function Chat({
             el.scrollHeight - el.scrollTop - el.clientHeight <
             STICK_TO_BOTTOM_PX;
         }}
-        aria-live="polite"
-        className="max-h-[22rem] min-h-[8rem] flex-1 space-y-1.5 overflow-y-auto overscroll-contain rounded-[10px] border border-border/50 bg-background/70 p-2 [scrollbar-width:none] md:max-h-none md:min-h-0 [&::-webkit-scrollbar]:hidden"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_1.25rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ msOverflowStyle: 'none' }}
       >
-        {messages.map((msg) => (
-          <li
-            key={msg.clientNonce ?? msg.id}
-            className="rounded-[8px] border border-border/40 bg-background px-2 py-1.5"
+        {hasOlder && (
+          <button
+            type="button"
+            onClick={loadOlderMessages}
+            disabled={loadingOlder}
+            className="mx-auto mb-2 shrink-0 rounded-full px-3 py-1 text-[10.5px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
-            <p className="truncate text-[10px] font-medium text-muted-foreground">
-              {msg.userId === currentUserId ? 'You' : msg.userName}
-            </p>
-            <p className="break-words text-[11.5px] text-foreground">
-              {msg.content}
-            </p>
-            {msg.status === 'sending' ? (
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
-                Sending…
-              </p>
-            ) : null}
-            {msg.status === 'failed' && msg.clientNonce ? (
-              <button
-                type="button"
-                onClick={() => void send(msg.clientNonce!)}
-                className="mt-0.5 text-[10px] text-rose-600"
-              >
-                {msg.error}. Retry
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+            {loadingOlder ? 'Loading…' : 'Load older messages'}
+          </button>
+        )}
 
-      <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
+        {messages.length === 0 ? (
+          <p className="m-auto text-center text-[11.5px] text-muted-foreground">
+            No messages yet. Say hi to the room.
+          </p>
+        ) : (
+          <ul aria-live="polite" className="mt-auto flex flex-col gap-1.5">
+            {messages.map((msg) => {
+              const mine = msg.userId === currentUserId;
+              return (
+                <li
+                  key={msg.clientNonce ?? msg.id}
+                  className="flex flex-col items-start"
+                >
+                  <p
+                    className={
+                      'w-fit max-w-full rounded-[18px] px-3 py-1.5 text-[12px] leading-[1.45] text-foreground [overflow-wrap:anywhere] ' +
+                      (mine
+                        ? 'bg-cta/15 dark:bg-cta/20'
+                        : 'bg-foreground/[0.055] dark:bg-foreground/[0.08]') +
+                      (msg.status === 'sending' ? ' opacity-60' : '') +
+                      (msg.status === 'failed'
+                        ? ' ring-1 ring-inset ring-rose-500/40'
+                        : '')
+                    }
+                  >
+                    <span
+                      className={
+                        'mr-1.5 font-semibold ' + nameColor(msg.userId)
+                      }
+                    >
+                      {mine ? 'You' : msg.userName}
+                    </span>
+                    {msg.content}
+                  </p>
+                  {msg.status === 'failed' && msg.clientNonce ? (
+                    <button
+                      type="button"
+                      onClick={() => void send(msg.clientNonce!)}
+                      className="ml-3 mt-0.5 text-[10.5px] text-rose-600 dark:text-rose-400"
+                    >
+                      {msg.error}. Retry
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <form
+        onSubmit={handleSend}
+        className="relative shrink-0 border-t border-border/50 pt-4"
+      >
         <input
           type="text"
           placeholder="Say something..."
@@ -282,14 +323,17 @@ export default function Chat({
           onChange={(e) => setInput(e.target.value)}
           maxLength={1000}
           aria-label="Chat message"
-          className="h-9 min-w-0 flex-1 rounded-[8px] border border-border/60 bg-background px-3 text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-ring/35"
+          className="h-10 w-full rounded-full border border-border/60 bg-background/80 pl-4 pr-12 text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
         />
-        <button
+        <m.button
           type="submit"
-          className="h-9 rounded-[8px] border border-border/60 bg-card/90 px-3 text-[11.5px] font-medium text-foreground transition-colors hover:bg-accent/60"
+          whileTap={{ scale: 0.94 }}
+          disabled={!input.trim()}
+          aria-label="Send"
+          className="app-cta-surface absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full text-cta-foreground disabled:opacity-40"
         >
-          Send
-        </button>
+          <ArrowUp size={15} strokeWidth={2.2} />
+        </m.button>
       </form>
     </div>
   );

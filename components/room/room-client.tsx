@@ -8,11 +8,14 @@ import {
   ArrowLeft,
   Link2,
   LogOut,
+  MessagesSquare,
   Mic,
   MicOff,
+  Users,
   Video,
   VideoOff,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSound } from '@/components/sound-provider';
@@ -41,8 +44,9 @@ type Props = {
   initialMessages: ChatMessage[];
 };
 
-const PANEL =
-  'shadow-float min-h-0 rounded-2xl border border-border/45 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-3 ring-1 ring-inset ring-black/[0.032] dark:ring-white/[0.045]';
+/** Same card as the settings page: one surface, content sits straight in it. */
+const CARD =
+  'flex min-h-0 flex-col rounded-2xl border border-border/50 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5';
 
 const HEADER_BUTTON =
   'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-card/80 px-3 text-[11.5px] font-medium text-foreground/90 transition-colors hover:bg-accent/60';
@@ -54,6 +58,35 @@ const STATUS = {
   reconnecting: { label: 'Reconnecting…', dot: 'bg-amber-500 animate-pulse' },
   replaced: { label: 'In another tab', dot: 'bg-muted-foreground/50' },
 } as const;
+
+function CardHeader({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/50 pb-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50">
+          <Icon size={14} strokeWidth={1.6} className="text-muted-foreground" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {description}
+          </p>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function RoomClient({
   roomId,
@@ -148,9 +181,11 @@ export default function RoomClient({
   const focused = board.members.find((m) => m.id === focusedId);
   const focusedVideo = focused ? videoForMember(focused.id) : null;
   const { label, dot } = STATUS[status];
+  const alone = members.length === 1;
+  const studying = members.filter((m) => m.studyingSince !== null).length;
 
   return (
-    <div className="flex min-h-dvh w-full flex-col overflow-x-hidden overflow-y-auto px-4 pb-5 pt-3 sm:px-6 md:h-full md:min-h-0 md:overflow-hidden">
+    <div className="flex min-h-dvh w-full flex-col overflow-x-hidden overflow-y-auto px-4 pb-5 pt-3 sm:px-6 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/rooms"
@@ -230,29 +265,38 @@ export default function RoomClient({
         </div>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.3fr)_minmax(19rem,0.9fr)]">
-        <div className={PANEL}>
-          <div className="flex min-h-0 flex-col rounded-xl bg-background p-2 md:h-full">
-            {members.length === 1 && !focused ? (
-              <div className="mx-2 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-[11.5px] text-muted-foreground">
-                Share the code to study together
-                <button
-                  type="button"
-                  onClick={copyInviteLink}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2 py-1 font-mono text-[11px] font-medium text-foreground hover:bg-accent/60"
-                >
-                  {code}
-                  <Link2 size={12} strokeWidth={1.75} />
-                </button>
-              </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,30%,26rem)]">
+        <section aria-label="Members" className={CARD}>
+          <CardHeader
+            icon={Users}
+            title="Members"
+            description={
+              alone
+                ? 'Just you so far. Share the code to study together'
+                : `${members.length} members · ${studying} studying`
+            }
+          >
+            {alone ? (
+              <button
+                type="button"
+                onClick={copyInviteLink}
+                title="Copy invite link"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-background/70 px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors duration-150 hover:bg-accent/60"
+              >
+                {code}
+                <Link2 size={12} strokeWidth={1.75} />
+              </button>
             ) : null}
+          </CardHeader>
+
+          <div className="flex min-h-0 flex-1 flex-col pt-4">
             {focused ? (
               <m.div
                 key="focused-video"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={QUICK}
-                className="relative flex h-full min-h-[18rem] flex-col overflow-hidden rounded-[10px] border border-border/50 bg-[#161925] md:min-h-0"
+                className="relative flex min-h-[18rem] flex-1 flex-col overflow-hidden rounded-xl bg-[#161925] lg:min-h-0"
               >
                 <button
                   type="button"
@@ -264,12 +308,10 @@ export default function RoomClient({
                 </button>
                 <div className="flex min-h-0 flex-1 items-center justify-center">
                   {focusedVideo?.state === 'live' ? (
-                    <div className="h-full w-full bg-[#161925] p-2">
-                      <VideoTrackView
-                        track={focusedVideo.track}
-                        className="h-full w-full rounded-[8px] bg-neutral-950 object-cover"
-                      />
-                    </div>
+                    <VideoTrackView
+                      track={focusedVideo.track}
+                      className="h-full w-full object-contain"
+                    />
                   ) : (
                     <div className="flex flex-col items-center gap-3 py-10 text-center">
                       <AvatarWithFallback
@@ -349,31 +391,30 @@ export default function RoomClient({
                 )}
               </m.div>
             ) : (
-              <div key="leaderboard-grid" className="min-h-0 flex-1">
-                <LiveRoomCarousel
-                  boards={[board]}
-                  currentUserId={currentUserId}
-                  onMemberClick={(member) => setFocusedId(member.id)}
-                />
-              </div>
+              <LiveRoomCarousel
+                boards={[board]}
+                currentUserId={currentUserId}
+                stage
+                onMemberClick={(member) => setFocusedId(member.id)}
+              />
             )}
           </div>
-        </div>
+        </section>
 
-        <div className={PANEL}>
-          <div className="flex min-h-0 flex-col rounded-xl bg-background p-3 md:h-full">
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              Chat panel
-            </p>
-            <Chat
-              roomCode={code}
-              roomId={roomId}
-              messages={initialMessages}
-              currentUserId={currentUserId}
-              live={status === 'live'}
-            />
-          </div>
-        </div>
+        <section aria-label="Chat" className={CARD + ' h-[32rem] lg:h-auto'}>
+          <CardHeader
+            icon={MessagesSquare}
+            title="Chat"
+            description="Everyone in the room sees this"
+          />
+          <Chat
+            roomCode={code}
+            roomId={roomId}
+            messages={initialMessages}
+            currentUserId={currentUserId}
+            live={status === 'live'}
+          />
+        </section>
       </div>
     </div>
   );
