@@ -24,6 +24,9 @@ const ACTIVE_CARD_HEIGHT = 292;
 const ACTIVE_CARD_Y = 26;
 const STAGE_LEFT = 'clamp(1rem, 4vw, 2.75rem)';
 const STAGE_RIGHT = 'clamp(2.5rem, 7vw, 4.75rem)';
+const EDGE_ROOM = 8; // reach past the stack into the panel's padding
+const FAN_REACH = 200; // card x to its right edge, tilt + hover included
+const MIN_SPREAD = 0.4;
 
 const CARDS: LandingCard[] = [
   {
@@ -63,6 +66,8 @@ const CARDS: LandingCard[] = [
   },
 ];
 
+const LAST_X = Math.max(...CARDS.map((card) => card.config.x));
+
 export default function LandingCardStack({
   className = '',
 }: {
@@ -70,7 +75,7 @@ export default function LandingCardStack({
 }) {
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [stageWidth, setStageWidth] = useState(0);
+  const [space, setSpace] = useState({ width: 0, left: 0, stage: 0 });
   const ref = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -90,19 +95,36 @@ export default function LandingCardStack({
   }, []);
 
   useEffect(() => {
-    const node = stageRef.current;
-    if (!node) return;
-    const update = () => setStageWidth(node.clientWidth);
+    const root = ref.current;
+    const stage = stageRef.current;
+    if (!root || !stage) return;
+    const update = () =>
+      setSpace({
+        width: root.clientWidth,
+        left: stage.offsetLeft,
+        stage: stage.clientWidth,
+      });
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(node);
+    observer.observe(root);
     return () => observer.disconnect();
   }, []);
 
   const isAnyCardActive = () => activeIndex !== null;
   const isCurrentActive = (index: number) => activeIndex === index;
-  const mobileActiveX =
-    stageWidth > 0 ? Math.max(0, (stageWidth - ACTIVE_CARD_WIDTH) / 2) : 138;
+  const room =
+    space.width > 0 ? space.width - space.left + EDGE_ROOM : Infinity;
+  const fit = (room - FAN_REACH) / LAST_X;
+  const spread = fit >= MIN_SPREAD ? Math.min(1, fit) : 1; // too narrow: full fan, panel edge clips
+  const activeX = Math.max(
+    (space.width - ACTIVE_CARD_WIDTH) / 2 - space.left,
+    Math.min(
+      isMobile && space.stage > 0
+        ? Math.max(0, (space.stage - ACTIVE_CARD_WIDTH) / 2)
+        : 138,
+      room - ACTIVE_CARD_WIDTH,
+    ),
+  );
 
   const triggerReset = () => {
     if (activeIndex === null) return;
@@ -141,7 +163,7 @@ export default function LandingCardStack({
   return (
     <div
       ref={ref}
-      className={`relative mx-auto h-[28rem] w-full min-w-0 overflow-hidden rounded-2xl ${className}`}
+      className={`relative mx-auto h-[28rem] w-full min-w-0 ${className}`}
       onMouseMove={(event) => {
         evaluateActivePointer(event.clientX, event.clientY);
       }}
@@ -196,12 +218,10 @@ export default function LandingCardStack({
                   ? 460
                   : card.config.y,
               x: isCurrentActive(index)
-                ? isMobile
-                  ? mobileActiveX
-                  : 138
+                ? activeX
                 : isAnyCardActive()
-                  ? card.config.x * 0.52 + 104
-                  : card.config.x,
+                  ? card.config.x * 0.52 * spread + 104
+                  : card.config.x * spread,
               rotate: isCurrentActive(index)
                 ? 0
                 : isAnyCardActive()

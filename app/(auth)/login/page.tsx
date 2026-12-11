@@ -137,8 +137,7 @@ function LoginPageContent() {
                       {/* Left: Auth — single vertical rhythm: intro → card */}
                       <div className="flex max-w-sm flex-col">
                         <div className="flex flex-col gap-3">
-                          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-black/[0.07] bg-[#faf9f7] px-3 py-1 text-[11px] text-neutral-600 shadow-[0_3px_14px_rgba(22,25,37,0.05)]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#C79A7A]" />
+                          <div className="inline-flex w-fit items-center rounded-full border border-black/[0.07] bg-[#faf9f7] px-3 py-1 text-[11px] text-neutral-600 shadow-[0_3px_14px_rgba(22,25,37,0.05)]">
                             Focused live rooms
                           </div>
                           <p className="text-[13px] font-medium text-neutral-700">
@@ -208,7 +207,7 @@ function LoginPageContent() {
 
                       {/* Right: cooler tonal pad + ambient glow / bloom */}
                       <div className="min-w-0 max-w-[100%] pb-8 md:pb-0">
-                        <div className="relative mx-auto w-full min-w-0 max-w-[54rem] rounded-[22px] bg-gradient-to-br from-[#f9fafb]/88 via-[#f7f8fa]/55 to-[#f4f6f9]/72 px-2 py-4 ring-1 ring-black/[0.025] sm:px-6 md:px-8 md:from-[#f8fafc]/82 md:via-[#f6f8fb]/48 md:to-[#f3f6f9]/68">
+                        <div className="relative mx-auto w-full min-w-0 max-w-[54rem] rounded-[22px] bg-gradient-to-br from-[#f9fafb]/88 via-[#f7f8fa]/55 to-[#f4f6f9]/72 ring-1 ring-black/[0.025] md:from-[#f8fafc]/82 md:via-[#f6f8fb]/48 md:to-[#f3f6f9]/68">
                           <div
                             className="pointer-events-none absolute left-[52%] top-[42%] z-0 h-[min(420px,82vh)] w-[min(520px,96%)] -translate-x-1/2 -translate-y-1/2 opacity-[0.75]"
                             aria-hidden
@@ -233,7 +232,7 @@ function LoginPageContent() {
                                 'radial-gradient(ellipse 72% 58% at 50% 82%, rgba(22,25,37,0.034) 0%, transparent 68%)',
                             }}
                           />
-                          <div className="relative z-[1]">
+                          <div className="relative z-[1] overflow-clip rounded-[inherit] px-2 py-4 sm:px-6 md:px-8">
                             <LandingCardStack className="h-[min(24rem,calc(100vw+4rem))] sm:h-[min(30rem,calc(100vw))] md:h-[34rem]" />
                           </div>
                         </div>
