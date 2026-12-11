@@ -20,8 +20,8 @@ export const DEFAULT_USER_SETTINGS: SerializedUserSettings = {
   friendActivity: false,
   roomInvites: true,
   leaderboardUpdates: false,
-  todoDdayDate: '2026-06-01',
-  todoDdayTitle: 'D-Day milestone',
+  todoDdayDate: '',
+  todoDdayTitle: '',
 };
 
 export function serializeUserSettings(
@@ -46,7 +46,7 @@ export function serializeUserSettings(
     friendActivity: settings.friendActivity,
     roomInvites: settings.roomInvites,
     leaderboardUpdates: settings.leaderboardUpdates,
-    todoDdayDate: settings.todoDdayDate ?? DEFAULT_USER_SETTINGS.todoDdayDate,
+    todoDdayDate: settings.todoDdayDate ?? '',
     todoDdayTitle: settings.todoDdayTitle ?? '',
   };
 }

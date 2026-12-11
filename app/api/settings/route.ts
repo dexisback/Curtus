@@ -17,10 +17,7 @@ const patchSchema = z.object({
   friendActivity: z.boolean().optional(),
   roomInvites: z.boolean().optional(),
   leaderboardUpdates: z.boolean().optional(),
-  todoDdayDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  todoDdayDate: z.union([z.literal(''), z.iso.date()]).optional(),
   todoDdayTitle: z.string().trim().max(120).optional(),
 });
 

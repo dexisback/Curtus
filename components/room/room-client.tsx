@@ -15,19 +15,18 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useStudyTimer } from '@/components/study-timer-provider';
 import { useSound } from '@/components/sound-provider';
 import { initialsFromName } from '@/lib/initials';
-import { mergeSelfStudyTimer } from '@/lib/timer-sync';
 import { QUICK } from '@/lib/ui-motion';
 import type { RoomMember } from '@/shared/realtime-protocol';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
-import RoomLeaderboardCarousel, {
-  type RoomTimerBoard,
-  type TileVideo,
-} from '@/features/dashboard/components/room-leaderboard-carousel';
+import type { RoomTimerBoard } from '@/features/dashboard/components/room-leaderboard-carousel';
 import { useActiveRoom } from './active-room-provider';
 import Chat, { type ChatMessage } from './chat';
+import LiveRoomCarousel, {
+  useRoomVideo,
+  useWatchRoomVideo,
+} from './live-room-carousel';
 import RoomMenu from './room-menu';
 import RoomSettingsModal from './room-settings-modal';
 import VideoTrackView from './video-track-view';
@@ -67,9 +66,10 @@ export default function RoomClient({
 }: Props) {
   const router = useRouter();
   const { play } = useSound();
-  const timer = useStudyTimer();
   const session = useActiveRoom();
-  const { enter, exit, setViewing, media } = session;
+  const { enter, exit, media } = session;
+  const videoForMember = useRoomVideo(roomId, currentUserId);
+  useWatchRoomVideo();
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -77,11 +77,6 @@ export default function RoomClient({
   useEffect(() => {
     enter({ id: roomId, code, name });
   }, [enter, roomId, code, name]);
-
-  useEffect(() => {
-    setViewing(true);
-    return () => setViewing(false);
-  }, [setViewing]);
 
   const here = session.room?.id === roomId;
   const status = here ? session.status : 'idle';
@@ -107,28 +102,6 @@ export default function RoomClient({
     }),
     [roomId, name, code, members],
   );
-
-  // your own tile follows the same timer as the navbar and dock
-  const displayBoard = mergeSelfStudyTimer([board], currentUserId, {
-    active: timer.active,
-    startedAtMs: timer.startedAtMs,
-    todaySeconds: timer.todaySeconds,
-  })[0]!;
-
-  function videoForMember(userId: string): TileVideo {
-    const cameraOn =
-      userId === currentUserId
-        ? session.cameraOn || session.cameraStarting
-        : members.some((m) => m.id === userId && m.camera);
-    if (!here || !cameraOn || media.status === 'unavailable') {
-      return { state: 'off' };
-    }
-    const track = media.tracks[userId];
-    if (track) {
-      return { state: 'live', track, weak: media.weakIds.includes(userId) };
-    }
-    return { state: media.status === 'error' ? 'error' : 'connecting' };
-  }
 
   const toggleCamera = () => {
     play('tap');
@@ -172,35 +145,37 @@ export default function RoomClient({
     router.refresh();
   }
 
-  const focused = displayBoard.members.find((m) => m.id === focusedId);
+  const focused = board.members.find((m) => m.id === focusedId);
   const focusedVideo = focused ? videoForMember(focused.id) : null;
   const { label, dot } = STATUS[status];
 
   return (
     <div className="flex min-h-dvh w-full flex-col overflow-x-hidden overflow-y-auto px-4 pb-5 pt-3 sm:px-6 md:h-full md:min-h-0 md:overflow-hidden">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/rooms"
-          className={HEADER_BUTTON}
+          className={HEADER_BUTTON + ' justify-self-start'}
           aria-label="Back to rooms"
         >
           <ArrowLeft size={13} strokeWidth={1.8} />
           <span className="hidden sm:inline">Back</span>
         </Link>
-        <div className="min-w-0 flex-1 text-center">
+        <div className="min-w-0 text-center">
           <h1 className="truncate text-[14px] font-semibold tracking-tight text-foreground">
             {name}
           </h1>
-          <p className="flex items-center justify-center gap-1.5 text-[10.5px] text-muted-foreground">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-[10.5px] text-muted-foreground">
             <span className={'h-1.5 w-1.5 rounded-full ' + dot} aria-hidden />
             <span role="status" data-testid="room-status">
               {label}
             </span>
-            <span aria-hidden>·</span>
-            Code: {code}
+            <span className="hidden sm:inline" aria-hidden>
+              ·
+            </span>
+            <span className="whitespace-nowrap">Code: {code}</span>
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
           <button
             type="button"
             onClick={copyInviteLink}
@@ -375,32 +350,10 @@ export default function RoomClient({
               </m.div>
             ) : (
               <div key="leaderboard-grid" className="min-h-0 flex-1">
-                <RoomLeaderboardCarousel
-                  boards={[displayBoard]}
-                  onMemberClick={(member) => setFocusedId(member.id)}
-                  videoForMember={videoForMember}
-                  onRetryVideo={media.retry}
+                <LiveRoomCarousel
+                  boards={[board]}
                   currentUserId={currentUserId}
-                  selfCamera={
-                    status === 'live'
-                      ? {
-                          on: session.cameraOn,
-                          starting: session.cameraStarting,
-                          error: session.cameraError,
-                          onToggle: toggleCamera,
-                        }
-                      : undefined
-                  }
-                  selfMic={
-                    status === 'live'
-                      ? {
-                          on: session.micOn,
-                          starting: session.micStarting,
-                          error: session.micError,
-                          onToggle: toggleMic,
-                        }
-                      : undefined
-                  }
+                  onMemberClick={(member) => setFocusedId(member.id)}
                 />
               </div>
             )}

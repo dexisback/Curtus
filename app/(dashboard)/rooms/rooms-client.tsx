@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { m, AnimatePresence } from 'motion/react';
 import { EXIT, QUICK } from '@/lib/ui-motion';
@@ -12,13 +12,12 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import { useStudyTimer } from '@/components/study-timer-provider';
+import LiveRoomCarousel, {
+  useWatchRoomVideo,
+} from '@/components/room/live-room-carousel';
 import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
 import { parseRoomCodeInput } from '@/lib/room-code';
-import { mergeSelfStudyTimer } from '@/lib/timer-sync';
-import RoomLeaderboardCarousel, {
-  type RoomTimerBoard,
-} from '@/features/dashboard/components/room-leaderboard-carousel';
+import type { RoomTimerBoard } from '@/features/dashboard/components/room-leaderboard-carousel';
 
 type PublicRoom = {
   code: string;
@@ -106,7 +105,6 @@ export default function RoomsClient({
   boards: initialBoards,
   currentUserId,
 }: Props) {
-  const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const router = useRouter();
   const boards = useLiveRoomBoards('rooms', initialBoards);
   const [joinCode, setJoinCode] = useState('');
@@ -114,15 +112,7 @@ export default function RoomsClient({
   const [busy, setBusy] = useState(false);
   const [roomListView, setRoomListView] = useState<'my' | 'public'>('public');
 
-  const displayBoards = useMemo(
-    () =>
-      mergeSelfStudyTimer(boards, currentUserId, {
-        active,
-        startedAtMs,
-        todaySeconds,
-      }),
-    [boards, currentUserId, active, startedAtMs, todaySeconds],
-  );
+  useWatchRoomVideo();
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
@@ -361,12 +351,9 @@ export default function RoomsClient({
         </section>
 
         <section className="shadow-float order-2 min-h-0 rounded-2xl border border-border/40 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-3 ring-1 ring-inset ring-black/[0.028] lg:h-[88%] lg:self-center dark:ring-white/[0.045]">
-          {displayBoards.length > 0 ? (
+          {boards.length > 0 ? (
             <div className="h-full rounded-xl border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] dark:border-white/[0.05]">
-              <RoomLeaderboardCarousel
-                boards={displayBoards}
-                currentUserId={currentUserId}
-              />
+              <LiveRoomCarousel boards={boards} currentUserId={currentUserId} />
             </div>
           ) : (
             <div className="app-empty-atmosphere flex h-full min-h-[10rem] items-center justify-center rounded-xl p-6 text-[12px]">

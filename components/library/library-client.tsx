@@ -21,7 +21,7 @@ import { parseYouTubeInput } from '@/lib/youtube';
 import { writeDashboardLecture } from '@/lib/dashboard-lecture';
 import { useWhiteNoise } from '@/components/white-noise-provider';
 import {
-  DEVELOPER_LIKES_AMBIENT,
+  MORE_AMBIENT,
   FEATURED_AMBIENT,
   type WhiteNoiseToneId,
 } from '@/lib/ambient-sounds';
@@ -45,7 +45,6 @@ export default function LibraryClient({
     currentTone,
     isPlaying,
     previewSoundId,
-    initAudio,
     setTone,
     playTone,
     playDeveloperPreview,
@@ -216,7 +215,6 @@ export default function LibraryClient({
   }
 
   async function activateTone(tone: WhiteNoiseToneId) {
-    void initAudio();
     if (isPlaying) {
       await setTone(tone);
     } else {
@@ -497,10 +495,10 @@ export default function LibraryClient({
         </div>
 
         <p className="mb-2 mt-5 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
-          The developer likes these sounds
+          More sounds
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {DEVELOPER_LIKES_AMBIENT.map((sound) => (
+          {MORE_AMBIENT.map((sound) => (
             <div
               key={sound.id}
               className="flex min-h-[2.75rem] items-center justify-between gap-2 rounded-lg border border-border/40 bg-card/40 px-3 py-2.5"

@@ -18,13 +18,25 @@ import { formatClock } from '@/lib/study-time-format';
 import { computeSelfTimerTotalSeconds } from '@/lib/timer-sync';
 import { useActiveRoom } from './active-room-provider';
 
+const MEDIA_BUTTON =
+  'flex h-10 w-7 shrink-0 items-center justify-center transition-colors hover:bg-muted/60 disabled:opacity-50';
+
 const ITEM =
   'flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs text-foreground/85 transition-colors hover:bg-accent/70';
 
 /** Navbar reminder that you're still in a room, from any page. */
 export default function ActiveRoomPill() {
-  const { room, status, cameraOn, toggleCamera, micOn, toggleMic, exit } =
-    useActiveRoom();
+  const {
+    room,
+    status,
+    cameraOn,
+    cameraStarting,
+    toggleCamera,
+    micOn,
+    micStarting,
+    toggleMic,
+    exit,
+  } = useActiveRoom();
   const timer = useStudyTimer();
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -80,27 +92,47 @@ export default function ActiveRoomPill() {
             aria-label={`Go to ${room.name}`}
           >
             <span className={'h-2 w-2 shrink-0 rounded-full ' + dot} />
-            <span className="whitespace-nowrap tabular-nums">{label}</span>
+            <span className="hidden whitespace-nowrap tabular-nums min-[420px]:inline">
+              {label}
+            </span>
             <span className="hidden max-w-[8rem] truncate font-medium text-muted-foreground md:inline">
               · {room.name}
             </span>
-            {cameraOn ? (
-              <Video
-                size={12}
-                strokeWidth={2}
-                className="shrink-0 text-muted-foreground"
-                aria-label="Camera on"
-              />
-            ) : null}
-            {micOn ? (
-              <Mic
-                size={12}
-                strokeWidth={2}
-                className="shrink-0 text-muted-foreground"
-                aria-label="Microphone on"
-              />
-            ) : null}
           </Link>
+          <button
+            type="button"
+            onClick={toggleCamera}
+            disabled={cameraStarting}
+            className={
+              MEDIA_BUTTON +
+              (cameraOn ? ' text-foreground' : ' text-muted-foreground')
+            }
+            aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+            title={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+          >
+            {cameraOn ? (
+              <Video size={14} strokeWidth={1.8} />
+            ) : (
+              <VideoOff size={14} strokeWidth={1.8} />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={toggleMic}
+            disabled={micStarting}
+            className={
+              MEDIA_BUTTON +
+              (micOn ? ' text-foreground' : ' text-muted-foreground')
+            }
+            aria-label={micOn ? 'Turn microphone off' : 'Turn microphone on'}
+            title={micOn ? 'Turn microphone off' : 'Turn microphone on'}
+          >
+            {micOn ? (
+              <Mic size={14} strokeWidth={1.8} />
+            ) : (
+              <MicOff size={14} strokeWidth={1.8} />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -131,32 +163,6 @@ export default function ActiveRoomPill() {
                   <DoorOpen size={14} strokeWidth={1.6} />
                   Go to room
                 </Link>
-                {cameraOn ? (
-                  <button
-                    type="button"
-                    className={ITEM}
-                    onClick={() => {
-                      setOpen(false);
-                      toggleCamera();
-                    }}
-                  >
-                    <VideoOff size={14} strokeWidth={1.6} />
-                    Turn camera off
-                  </button>
-                ) : null}
-                {micOn ? (
-                  <button
-                    type="button"
-                    className={ITEM}
-                    onClick={() => {
-                      setOpen(false);
-                      toggleMic();
-                    }}
-                  >
-                    <MicOff size={14} strokeWidth={1.6} />
-                    Turn microphone off
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   className={ITEM}

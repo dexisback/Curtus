@@ -23,9 +23,9 @@ export type RoomTimerMember = {
   active: boolean;
   startedAtIso: string;
   todaySeconds: number;
-  /** In the room right now. Only set in the room view. */
+  /** In the room right now. Only known for the room you're in. */
   online?: boolean;
-  /** Microphone on. Only set in the room view. */
+  /** Microphone on. Only known for the room you're in. */
   mic?: boolean;
 };
 
@@ -61,6 +61,7 @@ function elapsedSeconds(iso: string, nowMs: number) {
 
 export default function RoomLeaderboardCarousel({
   boards,
+  boardId,
   compact = false,
   onMemberClick,
   onBoardChange,
@@ -71,22 +72,23 @@ export default function RoomLeaderboardCarousel({
   selfMic,
 }: {
   boards: RoomTimerBoard[];
+  boardId: string;
   compact?: boolean;
   onMemberClick?: (member: RoomTimerMember) => void;
-  onBoardChange?: (board: RoomTimerBoard, index: number) => void;
-  /** Set in the room view, where tiles can show video. */
-  videoForMember?: (userId: string) => TileVideo;
+  onBoardChange: (board: RoomTimerBoard) => void;
+  videoForMember: (userId: string) => TileVideo;
   onRetryVideo?: () => void;
   currentUserId?: string | null;
   selfCamera?: SelfMediaToggle;
   selfMic?: SelfMediaToggle;
 }) {
   const reduceMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
   const [nowMs, setNowMs] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const safeIndex =
-    boards.length === 0 ? 0 : Math.min(index, boards.length - 1);
+  const safeIndex = Math.max(
+    0,
+    boards.findIndex((board) => board.id === boardId),
+  );
   const current = boards[safeIndex];
 
   useEffect(() => {
@@ -98,19 +100,9 @@ export default function RoomLeaderboardCarousel({
     return () => clearInterval(i);
   }, []);
 
-  const nextBoard = () => {
+  const showBoard = (step: number) => {
     if (boards.length === 0) return;
-    const i = Math.min(index, boards.length - 1);
-    const next = (i + 1) % boards.length;
-    setIndex(next);
-    onBoardChange?.(boards[next], next);
-  };
-  const prevBoard = () => {
-    if (boards.length === 0) return;
-    const i = Math.min(index, boards.length - 1);
-    const next = (i - 1 + boards.length) % boards.length;
-    setIndex(next);
-    onBoardChange?.(boards[next], next);
+    onBoardChange(boards[(safeIndex + step + boards.length) % boards.length]);
   };
 
   const sortedMembers = useMemo(() => {
@@ -137,7 +129,7 @@ export default function RoomLeaderboardCarousel({
           <m.button
             type="button"
             whileTap={{ scale: 0.96 }}
-            onClick={prevBoard}
+            onClick={() => showBoard(-1)}
             className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/70
               text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground"
             aria-label="Previous room"
@@ -147,7 +139,7 @@ export default function RoomLeaderboardCarousel({
           <m.button
             type="button"
             whileTap={{ scale: 0.96 }}
-            onClick={nextBoard}
+            onClick={() => showBoard(1)}
             className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/70
               text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground"
             aria-label="Next room"
@@ -176,7 +168,7 @@ export default function RoomLeaderboardCarousel({
               const displaySeconds = member.active
                 ? completedTodaySeconds + sessionRunning
                 : completedTodaySeconds;
-              const video = videoForMember?.(member.id) ?? { state: 'off' };
+              const video = videoForMember(member.id);
               const live = video.state === 'live';
               const isSelf = Boolean(
                 currentUserId && member.id === currentUserId,
@@ -215,7 +207,7 @@ export default function RoomLeaderboardCarousel({
                       : undefined
                   }
                   data-member-id={member.id}
-                  data-video-state={videoForMember ? video.state : undefined}
+                  data-video-state={video.state}
                   data-mic={
                     member.mic === undefined
                       ? undefined
