@@ -68,7 +68,7 @@ const DOCK_LINKS: DockItem[] = [
   },
   {
     id: 'theme',
-    label: 'the developer likes light mode on this app',
+    label: 'Theme',
     kind: 'theme',
     icon: SunMoon,
   },

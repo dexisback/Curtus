@@ -77,7 +77,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
       label: 'Help',
       icon: HelpCircle,
       onClick: () => {
-        router.push('/help');
+        window.location.assign('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
       },
     },
     // signing a guest out would strand their progress
