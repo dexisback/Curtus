@@ -7,6 +7,7 @@ import ThemeToggle from '@/components/theme-toggle';
 import { Bell, Clock, Pencil, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { SerializedUserSettings } from '@/lib/user-settings';
+import { useAccountGate } from '@/components/account-gate';
 import AvatarCropModal, {
   MAX_AVATAR_SOURCE_BYTES,
 } from '@/components/profile/avatar-crop-modal';
@@ -110,6 +111,7 @@ export default function SettingsClient({
   initialSettings: SerializedUserSettings;
 }) {
   const router = useRouter();
+  const { isGuest } = useAccountGate();
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
   const [image, setImage] = useState(initialImage ?? '');
@@ -238,7 +240,7 @@ export default function SettingsClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim(),
+          email: isGuest ? undefined : email.trim(),
           image: image || undefined,
         }),
       });
@@ -305,7 +307,9 @@ export default function SettingsClient({
             </m.button>
           </div>
 
-          <div className="mt-0.5 min-h-[12.5rem]">
+          <div
+            className={`mt-0.5 ${isGuest ? 'min-h-[10.5rem]' : 'min-h-[12.5rem]'}`}
+          >
             {editingAccount ? (
               <div key="account-edit">
                 <div className="divide-y divide-border/40">
@@ -321,18 +325,20 @@ export default function SettingsClient({
                       />
                     }
                   />
-                  <SettingRow
-                    label="Email address"
-                    description="Your login email (saved directly; verification flow not added yet)"
-                    control={
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-56 rounded-md border border-border/70 bg-background px-3 py-1.5 text-[11.5px] text-foreground"
-                      />
-                    }
-                  />
+                  {!isGuest && (
+                    <SettingRow
+                      label="Email address"
+                      description="Your login email (saved directly; verification flow not added yet)"
+                      control={
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="w-56 rounded-md border border-border/70 bg-background px-3 py-1.5 text-[11.5px] text-foreground"
+                        />
+                      }
+                    />
+                  )}
                   <SettingRow
                     label="Avatar"
                     description="Upload a profile picture from your computer"
@@ -370,7 +376,9 @@ export default function SettingsClient({
                   <m.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
-                    disabled={saveBusy || !name.trim() || !email.trim()}
+                    disabled={
+                      saveBusy || !name.trim() || (!isGuest && !email.trim())
+                    }
                     onClick={() => void saveAccount()}
                     className="app-cta-surface rounded-[6px] px-3 py-1.5 text-[11px] font-medium text-cta-foreground disabled:opacity-60"
                   >
@@ -389,15 +397,17 @@ export default function SettingsClient({
                     </span>
                   }
                 />
-                <SettingRow
-                  label="Email address"
-                  description="Your login email"
-                  control={
-                    <span className="text-[12px] text-foreground/90">
-                      {email || '-'}
-                    </span>
-                  }
-                />
+                {!isGuest && (
+                  <SettingRow
+                    label="Email address"
+                    description="Your login email"
+                    control={
+                      <span className="text-[12px] text-foreground/90">
+                        {email || '-'}
+                      </span>
+                    }
+                  />
+                )}
                 <SettingRow
                   label="Avatar"
                   description="Upload a profile picture from your computer"

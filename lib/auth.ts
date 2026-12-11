@@ -1,9 +1,12 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
+import { anonymous } from 'better-auth/plugins';
 import { prisma } from './db';
 import { redis } from './redis';
 import { buildTrustedAuthOrigins, effectiveBetterAuthUrl } from './auth-urls';
+import { moveGuestData } from './guest-merge';
+import { logger } from './logger';
 
 const isProd = process.env.NODE_ENV === 'production';
 const useRedisAuthStorage =
@@ -82,6 +85,7 @@ export const auth = betterAuth({
     storage: redis && useRedisRateLimitStorage ? 'secondary-storage' : 'memory',
     customRules: {
       '/sign-in/social': { window: 60, max: 5 },
+      '/sign-in/anonymous': { window: 60, max: 5 },
       '/sign-out': { window: 60, max: 10 },
       '/callback/*': { window: 60, max: 10 },
       '/get-session': { window: 60, max: 60 },
@@ -141,7 +145,24 @@ export const auth = betterAuth({
     },
   },
 
-  plugins: [nextCookies()],
+  plugins: [
+    anonymous({
+      generateName: () => 'Guest',
+      // moveGuestData deletes the guest, only once their data is safe
+      disableDeleteAnonymousUser: true,
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        try {
+          await moveGuestData(anonymousUser.user.id, newUser.user.id);
+        } catch (error) {
+          logger.error('Guest data could not be moved', {
+            event_name: 'auth.guest_merge_failed',
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    }),
+    nextCookies(),
+  ],
 });
 
 // — auth.ts: Better Auth server config (Prisma, Redis cache, OAuth, sessions, rate limits). Builds providers and origins from env.

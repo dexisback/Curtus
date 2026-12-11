@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { requireApiSession, withApi } from '@/lib/api-session';
+import { requireAccount, withApi } from '@/lib/api-session';
 import { parseRequestJson } from '@/lib/api';
 import { limiters, enforce } from '@/lib/ratelimit';
 import { publishRealtime } from '@/lib/realtime-bridge';
@@ -28,7 +28,7 @@ async function getCallerMembership(roomId: string, callerId: string) {
 }
 
 export const DELETE = withApi(async (_request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   await enforce(limiters.membersRead, session.user.id);
   const { code, userId: targetUserId } = await params;
 
@@ -96,7 +96,7 @@ export const DELETE = withApi(async (_request: Request, { params }: Params) => {
 });
 
 export const PATCH = withApi(async (request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   await enforce(limiters.membersRead, session.user.id);
   const { code, userId: targetUserId } = await params;
 

@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { prisma } from "@/lib/db";
-import { requireApiSession, withApi } from "@/lib/api-session";
-import { parseRequestJson } from "@/lib/api";
-import { limiters, enforce } from "@/lib/ratelimit";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { prisma } from '@/lib/db';
+import { requireAccount, requireApiSession, withApi } from '@/lib/api-session';
+import { parseRequestJson } from '@/lib/api';
+import { limiters, enforce } from '@/lib/ratelimit';
 
 const addFriendSchema = z.object({
   email: z.string().email().max(255),
@@ -16,7 +16,7 @@ export const GET = withApi(async () => {
 
   const pings = await prisma.ping.findMany({
     where: { OR: [{ fromUserId: userId }, { toUserId: userId }] },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: 'desc' },
     take: 200,
     select: {
       createdAt: true,
@@ -27,13 +27,22 @@ export const GET = withApi(async () => {
     },
   });
 
-  const map = new Map<string, { id: string; name: string; email: string; image: string | null; connectedAt: string }>();
+  const map = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      email: string;
+      image: string | null;
+      connectedAt: string;
+    }
+  >();
   for (const row of pings) {
     const other = row.fromUserId === userId ? row.toUser : row.fromUser;
     if (!other || map.has(other.id)) continue;
     map.set(other.id, {
       id: other.id,
-      name: other.name ?? "Unknown",
+      name: other.name ?? 'Unknown',
       email: other.email,
       image: other.image ?? null,
       connectedAt: row.createdAt.toISOString(),
@@ -44,7 +53,7 @@ export const GET = withApi(async () => {
 });
 
 export const POST = withApi(async (request: Request) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   await enforce(limiters.profileWrite, session.user.id);
   const userId = session.user.id;
 
@@ -54,13 +63,25 @@ export const POST = withApi(async (request: Request) => {
   const email = body.data.email.trim().toLowerCase();
   const target = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, name: true, email: true, image: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      image: true,
+      isAnonymous: true,
+    },
   });
-  if (!target) {
-    return NextResponse.json({ error: "No user found with this email." }, { status: 404 });
+  if (!target || target.isAnonymous) {
+    return NextResponse.json(
+      { error: 'No user found with this email.' },
+      { status: 404 },
+    );
   }
   if (target.id === userId) {
-    return NextResponse.json({ error: "You cannot add yourself." }, { status: 400 });
+    return NextResponse.json(
+      { error: 'You cannot add yourself.' },
+      { status: 400 },
+    );
   }
 
   const existing = await prisma.ping.findFirst({
@@ -85,7 +106,7 @@ export const POST = withApi(async (request: Request) => {
   return NextResponse.json({
     friend: {
       id: target.id,
-      name: target.name ?? "Unknown",
+      name: target.name ?? 'Unknown',
       email: target.email,
       image: target.image ?? null,
       connectedAt: (connectedAt ?? new Date()).toISOString(),

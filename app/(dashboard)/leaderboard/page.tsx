@@ -25,7 +25,7 @@ export default async function LeaderboardPage() {
       session.user.id,
     );
     const [meFallback, memberships, latestUser] = await Promise.all([
-      fromList
+      fromList || session.user.isAnonymous // guests aren't ranked
         ? Promise.resolve(null)
         : getUserRankAndScore('daily', session.user.id),
       prisma.roomMember.findMany({

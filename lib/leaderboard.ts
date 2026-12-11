@@ -76,6 +76,7 @@ export async function getScoresFromDb(
     by: ['userId'],
     where: {
       studyDate: { gte: toDbDate(from), lt: toDbDate(to) },
+      user: { isAnonymous: false },
       ...(userIds ? { userId: { in: userIds } } : {}),
     },
     _sum: { totalSeconds: true },

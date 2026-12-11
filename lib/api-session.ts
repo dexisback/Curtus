@@ -16,6 +16,13 @@ export class ApiAuthError extends Error {
   }
 }
 
+export class ApiAccountError extends Error {
+  constructor(message = 'Sign in to do this.') {
+    super(message);
+    this.name = 'ApiAccountError';
+  }
+}
+
 export class ApiRateLimitError extends Error {
   constructor(message = 'Too many requests') {
     super(message);
@@ -32,6 +39,13 @@ export async function requireApiSession() {
     if (error instanceof ApiAuthError) throw error;
     throw new ApiAuthError();
   }
+}
+
+/** Like requireApiSession, but guests are refused until they sign in. */
+export async function requireAccount() {
+  const session = await requireApiSession();
+  if (session.user.isAnonymous) throw new ApiAccountError();
+  return session;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -78,6 +92,12 @@ export function withApi<Ctx = any>(
             return NextResponse.json(
               { error: 'unauthorized', code: 'UNAUTHORIZED' },
               { status: 401, headers: { 'x-request-id': requestId } },
+            );
+          }
+          if (err instanceof ApiAccountError) {
+            return NextResponse.json(
+              { error: err.message, code: 'ACCOUNT_REQUIRED' },
+              { status: 403, headers: { 'x-request-id': requestId } },
             );
           }
           if (err instanceof ApiRateLimitError) {

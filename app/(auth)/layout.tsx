@@ -7,7 +7,7 @@ export default async function AuthLayout({
   children: React.ReactNode;
 }) {
   const session = await getServerSession();
-  if (session) redirect('/dashboard');
+  if (session && !session.user.isAnonymous) redirect('/dashboard');
 
   return (
     <main className="light-only flex min-h-dvh flex-col overflow-x-hidden overflow-y-auto bg-[#f7f5f2] text-foreground [color-scheme:light]">

@@ -146,9 +146,11 @@ export default function ProfileHeaderEditor({
             <p className="text-base font-semibold tracking-tight text-foreground">
               {name}
             </p>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {initialEmail}
-            </p>
+            {initialEmail && (
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {initialEmail}
+              </p>
+            )}
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               Joined {joinedLabel}
             </p>

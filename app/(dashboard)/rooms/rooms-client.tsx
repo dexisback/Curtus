@@ -16,6 +16,7 @@ import LiveRoomCarousel, {
   useWatchRoomVideo,
 } from '@/components/room/live-room-carousel';
 import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
+import { useAccountGate } from '@/components/account-gate';
 import { parseRoomCodeInput } from '@/lib/room-code';
 import type { RoomTimerBoard } from '@/features/dashboard/components/room-leaderboard-carousel';
 
@@ -55,6 +56,7 @@ function RoomCard({
   role?: string;
 }) {
   const router = useRouter();
+  const { needsAccount } = useAccountGate();
   return (
     <div className="group relative flex flex-col gap-3 rounded-lg border border-border/40 bg-card p-4 shadow-ambient-sm ring-1 ring-inset ring-black/[0.03] transition-shadow duration-150 hover:shadow-ambient-md dark:ring-white/[0.045]">
       <div className="flex items-start justify-between gap-2">
@@ -87,7 +89,10 @@ function RoomCard({
         <m.button
           type="button"
           whileTap={{ scale: 0.96 }}
-          onClick={() => router.push(`/room/${code}`)}
+          onClick={() => {
+            if (needsAccount('rooms')) return;
+            router.push(`/room/${code}`);
+          }}
           className="app-cta-surface flex min-h-[40px] items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[11px] font-medium text-cta-foreground
             transition-opacity duration-150"
         >
@@ -111,12 +116,13 @@ export default function RoomsClient({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roomListView, setRoomListView] = useState<'my' | 'public'>('public');
+  const { needsAccount } = useAccountGate();
 
   useWatchRoomVideo();
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
-    if (!joinCode) return;
+    if (!joinCode || needsAccount('rooms')) return;
     if (joinCode.length < 4) {
       setError('That code looks too short.');
       return;

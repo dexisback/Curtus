@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { m } from 'motion/react';
 import { Users, UserPlus } from 'lucide-react';
+import { useAccountGate } from '@/components/account-gate';
 
 export type FriendItem = {
   id: string;
@@ -23,10 +24,11 @@ export default function FriendsPanel({
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { needsAccount } = useAccountGate();
 
   async function addFriend(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || busy) return;
+    if (!email.trim() || busy || needsAccount('friends')) return;
     setBusy(true);
     setError(null);
     try {

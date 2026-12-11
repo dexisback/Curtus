@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
-import { requireApiSession, withApi } from '@/lib/api-session';
+import { requireAccount, withApi } from '@/lib/api-session';
 import { prisma } from '@/lib/db';
 import { livekitConfig, videoRoomName } from '@/lib/livekit';
 import { logger } from '@/lib/logger';
@@ -10,7 +10,7 @@ import { enforce, limiters } from '@/lib/ratelimit';
 type Params = { params: Promise<{ code: string }> };
 
 export const POST = withApi(async (_request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   const userId = session.user.id;
   await enforce(limiters.videoToken, userId);
   const { code } = await params;

@@ -7,6 +7,7 @@ import { m } from 'motion/react';
 import { ENTER } from '@/lib/ui-motion';
 import { Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAccountGate } from '@/components/account-gate';
 
 /** What an invite link shows to someone who isn't a member yet. */
 export default function JoinRoomScreen({
@@ -22,8 +23,10 @@ export default function JoinRoomScreen({
 }) {
   const router = useRouter();
   const [joining, setJoining] = useState(false);
+  const { needsAccount } = useAccountGate();
 
   async function join() {
+    if (needsAccount('rooms')) return;
     setJoining(true);
     const res = await fetch('/api/rooms/join', {
       method: 'POST',

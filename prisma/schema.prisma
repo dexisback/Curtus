@@ -64,6 +64,8 @@ model User {
   /// Denormalized sum of completed session minutes; keep in sync when logging FocusSession.
   lifetimeFocusMinutes Int      @default(0)
   lifetimeFocusSeconds Int      @default(0)
+  /// Guest from "Continue as guest"; kept off leaderboards and out of rooms.
+  isAnonymous          Boolean  @default(false)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

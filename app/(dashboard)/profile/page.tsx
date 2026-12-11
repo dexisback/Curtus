@@ -236,7 +236,7 @@ export default async function ProfilePage() {
         {/* ── Header tile ── */}
         <ProfileHeaderEditor
           initialName={user?.name ?? 'Unknown'}
-          initialEmail={user?.email ?? ''}
+          initialEmail={session.user.isAnonymous ? '' : (user?.email ?? '')}
           initialImage={user?.image ?? null}
           joinedLabel={new Date(user?.createdAt ?? now).toLocaleDateString()}
         />

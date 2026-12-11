@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireApiSession, withApi } from '@/lib/api-session';
+import { requireAccount, withApi } from '@/lib/api-session';
 import { limiters, enforce } from '@/lib/ratelimit';
 import { publishRealtime } from '@/lib/realtime-bridge';
 import { closeVideoRoom, removeFromVideoRoom } from '@/lib/livekit';
@@ -8,7 +8,7 @@ import { closeVideoRoom, removeFromVideoRoom } from '@/lib/livekit';
 type Params = { params: Promise<{ code: string }> };
 
 export const GET = withApi(async (request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   const ip = request.headers.get('x-forwarded-for') ?? session.user.id;
   await enforce(limiters.roomsRead, ip);
   const { code } = await params;
@@ -47,7 +47,7 @@ export const GET = withApi(async (request: Request, { params }: Params) => {
 });
 
 export const DELETE = withApi(async (_request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   const { code } = await params;
 
   const room = await prisma.room.findUnique({

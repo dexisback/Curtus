@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { prisma } from "@/lib/db";
-import { requireApiSession, withApi } from "@/lib/api-session";
-import { limiters, enforce } from "@/lib/ratelimit";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { prisma } from '@/lib/db';
+import { requireAccount, withApi } from '@/lib/api-session';
+import { limiters, enforce } from '@/lib/ratelimit';
 
 type Params = { params: Promise<{ code: string }> };
 
@@ -12,18 +12,21 @@ const querySchema = z.object({
 });
 
 export const GET = withApi(async (request: Request, { params }: Params) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   await enforce(limiters.messagesRead, session.user.id);
   const { code } = await params;
   const url = new URL(request.url);
 
   const parsed = querySchema.safeParse({
-    cursor: url.searchParams.get("cursor") ?? undefined,
-    limit: url.searchParams.get("limit") ?? undefined,
+    cursor: url.searchParams.get('cursor') ?? undefined,
+    limit: url.searchParams.get('limit') ?? undefined,
   });
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid query params", issues: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid query params', issues: parsed.error.flatten() },
+      { status: 400 },
+    );
   }
 
   const { cursor, limit } = parsed.data;
@@ -31,15 +34,18 @@ export const GET = withApi(async (request: Request, { params }: Params) => {
   const room = await prisma.room.findUnique({
     where: { code },
     select: {
-      id: true, isPublic: true,
+      id: true,
+      isPublic: true,
       members: { where: { userId: session.user.id }, select: { userId: true } },
     },
   });
 
-  if (!room) return NextResponse.json({ error: "Room not found." }, { status: 404 });
+  if (!room)
+    return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
 
   const isMember = room.members.length > 0;
-  if (!room.isPublic && !isMember) return NextResponse.json({ error: "Room not found." }, { status: 404 });
+  if (!room.isPublic && !isMember)
+    return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
 
   const messages = await prisma.message.findMany({
     where: {
@@ -47,17 +53,24 @@ export const GET = withApi(async (request: Request, { params }: Params) => {
       ...(cursor
         ? {
             createdAt: {
-              lt: (
-                await prisma.message.findUnique({ where: { id: cursor }, select: { createdAt: true } })
-              )?.createdAt ?? new Date(),
+              lt:
+                (
+                  await prisma.message.findUnique({
+                    where: { id: cursor },
+                    select: { createdAt: true },
+                  })
+                )?.createdAt ?? new Date(),
             },
           }
         : {}),
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: 'desc' },
     take: limit + 1,
     select: {
-      id: true, content: true, createdAt: true, userId: true,
+      id: true,
+      content: true,
+      createdAt: true,
+      userId: true,
       clientNonce: true,
       user: { select: { name: true } },
     },
@@ -69,9 +82,12 @@ export const GET = withApi(async (request: Request, { params }: Params) => {
 
   return NextResponse.json({
     items: page.map((m) => ({
-      id: m.id, content: m.content, createdAt: m.createdAt.toISOString(),
+      id: m.id,
+      content: m.content,
+      createdAt: m.createdAt.toISOString(),
       clientNonce: m.clientNonce,
-      userId: m.userId, userName: m.user.name ?? "Unknown",
+      userId: m.userId,
+      userName: m.user.name ?? 'Unknown',
     })),
     nextCursor,
   });

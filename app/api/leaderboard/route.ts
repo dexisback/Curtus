@@ -71,7 +71,7 @@ export const GET = withApi(async (request: Request) => {
     getTopN(period, scope === 'global' ? 100 : limit, {
       userIds: filterUserIds,
     }),
-    session
+    session && !session.user.isAnonymous
       ? getUserRankAndScore(period, session.user.id, { userIds: filterUserIds })
       : Promise.resolve(null),
   ]);

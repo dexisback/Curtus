@@ -26,6 +26,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useAccountGate } from '@/components/account-gate';
 import { useServerUserSettings } from '@/components/server-user-settings';
 import { useMobileNav } from '@/components/mobile-nav-context';
 import { useSound } from '@/components/sound-provider';
@@ -288,6 +289,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
   const lgUp = useMediaQuery('(min-width: 1024px)');
   const { mobileNavOpen, closeMobileNav } = useMobileNav();
   const { play } = useSound();
+  const { needsAccount } = useAccountGate();
   const isOpenRef = useRef(isOpen);
   useLayoutEffect(() => {
     isOpenRef.current = isOpen;
@@ -514,6 +516,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
             whileTap={{ scale: 0.96 }}
             onClick={() => {
               if (!lgUp) closeMobileNav();
+              if (needsAccount('rooms')) return;
               openCreate();
             }}
             className="app-cta-surface mt-2 flex h-11 min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-cta/20

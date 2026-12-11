@@ -8,9 +8,11 @@ import {
   UserCircle,
   SlidersHorizontal,
   HelpCircle,
+  LogIn,
   LogOut,
 } from 'lucide-react';
 import { signOut } from '@/lib/auth-client';
+import { useAccountGate } from '@/components/account-gate';
 import { useSound } from '@/components/sound-provider';
 import { useActiveRoom } from '@/components/room/active-room-provider';
 import { disconnectSocket } from '@/lib/socket';
@@ -29,6 +31,7 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
   const router = useRouter();
   const { play } = useSound();
   const { exit: exitRoom } = useActiveRoom();
+  const { isGuest, needsAccount } = useAccountGate();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -77,7 +80,14 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
         router.push('/help');
       },
     },
-    { label: 'Sign Out', icon: LogOut, onClick: handleSignOut },
+    // signing a guest out would strand their progress
+    isGuest
+      ? {
+          label: 'Sign in',
+          icon: LogIn,
+          onClick: () => needsAccount('account'),
+        }
+      : { label: 'Sign Out', icon: LogOut, onClick: handleSignOut },
   ];
 
   return (
@@ -89,6 +99,8 @@ export default function ProfileDropdown({ user }: { user: UserLite }) {
           setIsOpen(next);
         }}
         whileTap={{ scale: 0.95 }}
+        aria-label="Account menu"
+        aria-expanded={isOpen}
         className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center
           hover:bg-accent transition-colors duration-150 cursor-pointer
           border border-border/40 shadow-[0_1px_2px_rgba(17,24,39,0.04)] overflow-hidden"

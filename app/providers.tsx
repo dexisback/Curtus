@@ -1,6 +1,7 @@
 'use client';
 
 import { Toaster } from 'sonner';
+import { AccountGateProvider } from '@/components/account-gate';
 import MotionProvider from '@/components/motion-provider';
 import ActiveRoomProvider from '@/components/room/active-room-provider';
 import { ServerUserSettingsProvider } from '@/components/server-user-settings';
@@ -30,9 +31,11 @@ function AppToaster() {
 export default function Providers({
   children,
   initialUserSettings,
+  isGuest,
 }: {
   children: React.ReactNode;
   initialUserSettings: SerializedUserSettings | null;
+  isGuest: boolean;
 }) {
   return (
     <MotionProvider>
@@ -40,14 +43,16 @@ export default function Providers({
         <ThemeProvider>
           <AppToaster />
           <SoundProvider>
-            <ActiveRoomProvider>
-              <StudyTimerProvider>
-                <WhiteNoiseProvider>
-                  {children}
-                  <StudyTimerInactivityGuard />
-                </WhiteNoiseProvider>
-              </StudyTimerProvider>
-            </ActiveRoomProvider>
+            <AccountGateProvider isGuest={isGuest}>
+              <ActiveRoomProvider>
+                <StudyTimerProvider>
+                  <WhiteNoiseProvider>
+                    {children}
+                    <StudyTimerInactivityGuard />
+                  </WhiteNoiseProvider>
+                </StudyTimerProvider>
+              </ActiveRoomProvider>
+            </AccountGateProvider>
           </SoundProvider>
         </ThemeProvider>
       </ServerUserSettingsProvider>

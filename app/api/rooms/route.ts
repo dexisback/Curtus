@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { requireApiSession, withApi } from '@/lib/api-session';
+import { requireAccount, requireApiSession, withApi } from '@/lib/api-session';
 import { parseRequestJson } from '@/lib/api';
 import { generateRoomCode } from '@/lib/room-code';
 import { limiters, enforce } from '@/lib/ratelimit';
@@ -17,7 +17,7 @@ const listRoomsSchema = z.object({
 });
 
 export const POST = withApi(async (request: Request) => {
-  const session = await requireApiSession();
+  const session = await requireAccount();
   const [rlHeaders, parsed] = await Promise.all([
     enforce(limiters.roomsCreate, session.user.id),
     parseRequestJson(request, createRoomSchema),

@@ -64,7 +64,10 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         suppressHydrationWarning
       >
-        <Providers initialUserSettings={initialUserSettings}>
+        <Providers
+          initialUserSettings={initialUserSettings}
+          isGuest={Boolean(session?.user.isAnonymous)}
+        >
           <SocketPrewarm />
           {children}
         </Providers>

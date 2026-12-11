@@ -204,7 +204,7 @@ The application will be accessible at `http://localhost:3000`.
 - `npm start` — Run the compiled Next.js application.
 - `npm run check` — Execute ESLint and TypeScript type checking.
 - `npm test` — Run Vitest unit and integration tests.
-- `npm run test:e2e` — Playwright tests of rooms, video, voice, the timer and the phone dashboard. Start both servers first, and point `DATABASE_URL` at a database you don't mind adding test users to. Needs `npx playwright install chromium` once (or set `E2E_BROWSER_CHANNEL=chrome`).
+- `npm run test:e2e` — Playwright tests of rooms, video, voice, the timer, guest mode and the phone dashboard. Start both servers first, and point `DATABASE_URL` at a database you don't mind adding test users to. Needs `npx playwright install chromium` once (or set `E2E_BROWSER_CHANNEL=chrome`).
 - `npm run format` — Format the codebase using Prettier.
 
 ---
