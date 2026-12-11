@@ -12,10 +12,7 @@ import {
 } from 'lucide-react';
 import { useSound } from '@/components/sound-provider';
 import { useWhiteNoise } from '@/components/white-noise-provider';
-import {
-  DEVELOPER_LIKES_AMBIENT,
-  type WhiteNoiseToneId,
-} from '@/lib/ambient-sounds';
+import { MORE_AMBIENT, type WhiteNoiseToneId } from '@/lib/ambient-sounds';
 import { EXIT, QUICK } from '@/lib/ui-motion';
 
 const TONES: Array<{ id: WhiteNoiseToneId; label: string }> = [
@@ -41,7 +38,7 @@ function nowPlayingLabel(
   isPlaying: boolean,
 ): string {
   if (previewSoundId) {
-    const dev = DEVELOPER_LIKES_AMBIENT.find((s) => s.id === previewSoundId);
+    const dev = MORE_AMBIENT.find((s) => s.id === previewSoundId);
     if (dev) return dev.label;
   }
   const tone = TONES.find((t) => t.id === currentTone);
@@ -57,9 +54,7 @@ export default function WhiteNoiseSidebarSection() {
     isPlaying,
     previewSoundId,
     volume,
-    ready,
     error,
-    initAudio,
     setTone,
     toggle,
     setVolume,
@@ -96,7 +91,6 @@ export default function WhiteNoiseSidebarSection() {
           whileTap={{ scale: 0.96 }}
           onClick={() => {
             play('tap');
-            void initAudio();
             void toggle();
           }}
           className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-transparent text-foreground/85 transition-colors hover:bg-accent/60"
@@ -136,12 +130,6 @@ export default function WhiteNoiseSidebarSection() {
           >
             <div className="overflow-hidden">
               <div className="pt-2">
-                {!ready && (
-                  <p className="mb-2 text-[10px] text-muted-foreground">
-                    Tap play to initialize audio.
-                  </p>
-                )}
-
                 <div className="grid grid-cols-1 gap-1.5">
                   {TONES.map((tone) => {
                     const active = tone.id === currentTone;
@@ -152,7 +140,6 @@ export default function WhiteNoiseSidebarSection() {
                         whileTap={{ scale: 0.96 }}
                         onClick={() => {
                           play('tap');
-                          void initAudio();
                           void setTone(tone.id);
                         }}
                         className={toneChipClass(active)}

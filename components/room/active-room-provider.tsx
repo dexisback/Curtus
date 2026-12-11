@@ -28,6 +28,7 @@ const STORAGE_KEY = 'curtus:active-room';
 const REJOIN_DELAY_MS = 3_000;
 
 type StoredRoom = ActiveRoom & { camera: boolean };
+type StartMedia = { camera?: boolean; mic?: boolean };
 
 function readStored(): StoredRoom | null {
   try {
@@ -55,7 +56,7 @@ function notConnected() {
 
 type ActiveRoomContextValue = RoomSession & {
   /** Enters a room. Any other room you're in is exited. */
-  enter: (room: ActiveRoom) => void;
+  enter: (room: ActiveRoom, start?: StartMedia) => void;
   /** Ends the session. You stay a member of the room. */
   exit: () => void;
   cameraOn: boolean;
@@ -259,16 +260,17 @@ export default function ActiveRoomProvider({
   }, [dispatch]);
 
   const enter = useCallback(
-    (room: ActiveRoom) => {
+    (room: ActiveRoom, start: StartMedia = {}) => {
       const current = sessionRef.current;
       if (current.room?.id === room.id && current.status !== 'replaced') return;
 
       const stored = readStored();
       cameraRef.current = false;
-      restoreCameraRef.current = stored?.id === room.id && stored.camera;
+      restoreCameraRef.current =
+        start.camera || (stored?.id === room.id && stored.camera);
       setCameraOn(false);
       setCameraError(null);
-      micRef.current = false;
+      micRef.current = Boolean(start.mic); // claimed once joined
       setMicOn(false);
       setMicError(null);
       dispatch({ type: 'enter', room });

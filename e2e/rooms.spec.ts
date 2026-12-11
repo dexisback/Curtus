@@ -127,18 +127,27 @@ test('the microphone stays on across pages until you turn it off', async () => {
   await host.page.getByRole('link', { name: 'Back to rooms' }).click();
   await host.page.getByRole('link', { name: 'Dashboard' }).first().click();
   await expect(host.page).toHaveURL(/\/dashboard$/);
-  await expect(
-    pill(host.page).locator('[aria-label="Microphone on"]'),
-  ).toBeVisible();
+  const inPill = (name: string) =>
+    pill(host.page).getByRole('button', { name });
+  await expect(inPill('Turn microphone off')).toBeVisible();
   await expectPlayingAudio(friend.page, host.id);
 
-  await pill(host.page).getByRole('button', { name: 'Room menu' }).click();
-  await host.page.getByRole('button', { name: 'Turn microphone off' }).click();
+  // the dashboard card is the same one as in the room
+  await expectPlayingVideo(host.page, host.id);
 
+  await inPill('Turn microphone off').click();
   await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'off');
   await expect(
     friend.page.locator(`audio[data-room-audio="${host.id}"]`),
   ).toHaveCount(0);
+
+  await inPill('Turn microphone on').click();
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'on');
+
+  await tile(host.page, host.id)
+    .getByRole('button', { name: 'Turn microphone off' })
+    .click();
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'off');
 });
 
 test('a refresh brings you back with your microphone off', async () => {
@@ -234,6 +243,21 @@ test('exiting from the navbar pill shows you offline', async () => {
 
   await expect(pill(host.page)).toBeHidden();
   await expect(online(friend.page, host.id, false)).toBeVisible();
+});
+
+test('turning the mic on from the dashboard enters the room', async () => {
+  test.skip(!process.env.LIVEKIT_URL, 'LiveKit is not configured');
+
+  await tile(host.page, host.id)
+    .getByRole('button', { name: 'Turn microphone on' })
+    .click();
+
+  await expect(pill(host.page)).toBeVisible();
+  await expect(tile(friend.page, host.id)).toHaveAttribute('data-mic', 'on');
+
+  await pill(host.page).getByRole('button', { name: 'Room menu' }).click();
+  await pill(host.page).getByRole('button', { name: 'Exit room' }).click();
+  await expect(pill(host.page)).toBeHidden();
 });
 
 test('opening the room in another tab moves the session there', async () => {

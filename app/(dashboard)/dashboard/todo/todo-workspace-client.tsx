@@ -479,7 +479,7 @@ export default function TodoWorkspaceClient({
                           animate={{ opacity: 0.9, x: 150 }}
                           exit={{ opacity: 0 }}
                           transition={{ duration: 0.24, ease: [0, 0, 0.58, 1] }}
-                          className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white/5 via-white/70 to-white/5"
+                          className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white/5 via-white/70 to-white/5 dark:via-white/15"
                         />
                       )}
                     </AnimatePresence>
@@ -521,7 +521,11 @@ export default function TodoWorkspaceClient({
                 </label>
               </div>
               <p className="mt-2 text-[11px] font-medium text-muted-foreground tabular-nums">
-                D{dValue >= 0 ? `-${dValue}` : `+${Math.abs(dValue)}`}
+                {!dDay
+                  ? 'Pick a date to start your countdown'
+                  : dValue >= 0
+                    ? `D-${dValue}`
+                    : `D+${Math.abs(dValue)}`}
               </p>
             </div>
 

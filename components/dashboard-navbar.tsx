@@ -98,7 +98,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
             <Play size={16} strokeWidth={1.8} className="translate-x-[0.5px]" />
           )}
         </m.button>
-        <SoundToggle className="border-0 bg-transparent shadow-none [box-shadow:none] hover:bg-muted/50" />
+        <SoundToggle className="border-0 bg-transparent shadow-none [box-shadow:none] hover:bg-muted/50 max-[359px]:hidden" />
         <div className="h-4 w-px bg-border/60" aria-hidden />
         <ThemeToggle className="border-0 bg-transparent shadow-none [box-shadow:none] hover:bg-muted/50" />
         <div className="h-4 w-px bg-border/60" aria-hidden />

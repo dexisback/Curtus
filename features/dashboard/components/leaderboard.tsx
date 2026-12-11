@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
-import { useStudyTimer } from '@/components/study-timer-provider';
+import { useState, useCallback } from 'react';
+import LiveRoomCarousel, {
+  useWatchRoomVideo,
+} from '@/components/room/live-room-carousel';
 import { useLiveRoomBoards } from '@/hooks/use-live-room-boards';
-import { mergeSelfStudyTimer } from '@/lib/timer-sync';
 import ProfileModal, { type ProfileModalUser } from './profile-modal';
-import RoomLeaderboardCarousel, {
-  type RoomTimerBoard,
-} from './room-leaderboard-carousel';
+import type { RoomTimerBoard } from './room-leaderboard-carousel';
 
 const LB_OUTER = 22;
 const LB_GAP = 14;
@@ -49,18 +48,9 @@ export default function Leaderboard({
   boards: RoomTimerBoard[];
   currentUserId: string;
 }) {
-  const { active, startedAtMs, todaySeconds } = useStudyTimer();
   const boards = useLiveRoomBoards('dashboard', initialBoards);
   const [selected, setSelected] = useState<ProfileModalUser | null>(null);
-  const displayBoards = useMemo(
-    () =>
-      mergeSelfStudyTimer(boards, currentUserId, {
-        active,
-        startedAtMs,
-        todaySeconds,
-      }),
-    [boards, currentUserId, active, startedAtMs, todaySeconds],
-  );
+  useWatchRoomVideo();
 
   const openProfile = useCallback((u: RoomTimerBoard['members'][number]) => {
     setSelected(toProfileUser(u));
@@ -86,9 +76,9 @@ export default function Leaderboard({
             style={{ borderRadius: `${LB_INNER}px` }}
           >
             <div className="min-h-0 flex-1 px-1.5 py-1.5">
-              {displayBoards.length > 0 ? (
-                <RoomLeaderboardCarousel
-                  boards={displayBoards}
+              {boards.length > 0 ? (
+                <LiveRoomCarousel
+                  boards={boards}
                   compact
                   currentUserId={currentUserId}
                   onMemberClick={openProfile}

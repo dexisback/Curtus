@@ -10,7 +10,7 @@ export default async function AuthLayout({
   if (session) redirect('/dashboard');
 
   return (
-    <main className="flex min-h-dvh flex-col overflow-x-hidden overflow-y-auto bg-[#f7f5f2]">
+    <main className="light-only flex min-h-dvh flex-col overflow-x-hidden overflow-y-auto bg-[#f7f5f2] text-foreground [color-scheme:light]">
       {children}
     </main>
   );

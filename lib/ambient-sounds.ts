@@ -50,9 +50,7 @@ export const AMBIENT_SOUNDS: AmbientSound[] = [
 ];
 
 export const FEATURED_AMBIENT = AMBIENT_SOUNDS.filter((s) => s.featured);
-export const DEVELOPER_LIKES_AMBIENT = AMBIENT_SOUNDS.filter(
-  (s) => !s.featured,
-);
+export const MORE_AMBIENT = AMBIENT_SOUNDS.filter((s) => !s.featured);
 
 const toneFiles: Partial<Record<WhiteNoiseToneId, string>> = {};
 for (const s of FEATURED_AMBIENT) {
@@ -68,16 +66,8 @@ function normalizedSoundsBaseUrl() {
   return base.replace(/\/+$/, '');
 }
 
-export function ambientUrlCandidates(fileName: string): string[] {
-  const base = normalizedSoundsBaseUrl();
-  const encoded = encodeURIComponent(fileName);
-  const direct = `${base}/${encoded}`;
-  if (base.endsWith('/sounds') || base === '/sounds') return [direct];
-  return [direct, `${base}/sounds/${encoded}`];
-}
-
 export function ambientUrl(fileName: string) {
-  return ambientUrlCandidates(fileName)[0];
+  return `${normalizedSoundsBaseUrl()}/${encodeURIComponent(fileName)}`;
 }
 
 // — Ambient sound catalog for white-noise controls and library sound section.

@@ -22,7 +22,7 @@ function timerFields(state: {
   };
 }
 
-function toBoardMember(member: RoomMember): RoomTimerMember {
+export function toBoardMember(member: RoomMember): RoomTimerMember {
   return {
     id: member.id,
     name: member.name,

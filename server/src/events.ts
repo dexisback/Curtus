@@ -194,11 +194,14 @@ export function registerSocketEvents(
           .emit('presence:online', { roomId, userId, online: true });
         roomsActive.set(presence.activeRoomCount());
 
-        return {
-          ok: true,
-          selfId: userId,
-          snapshot: await loadSnapshot(roomId, presence, cameraLimit),
-        };
+        const snapshot = await loadSnapshot(roomId, presence, cameraLimit);
+        const member = snapshot.members.find((m) => m.id === userId);
+        if (member) {
+          // others may not have this member yet if the web app's event got lost
+          socket.to(audience(roomId)).emit('member:joined', { roomId, member });
+        }
+
+        return { ok: true, selfId: userId, snapshot };
       } finally {
         done();
       }

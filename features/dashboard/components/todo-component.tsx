@@ -140,10 +140,7 @@ export default function TodoComponent({
           ].join(','),
         }}
       >
-        <div
-          className="shrink-0 w-[88px] flex flex-col items-center justify-center gap-0.5 border-r border-border/60 px-3"
-          style={{ background: 'oklch(0.945 0.005 75)' }}
-        >
+        <div className="shrink-0 w-[88px] flex flex-col items-center justify-center gap-0.5 border-r border-border/60 bg-[oklch(0.945_0.005_75)] px-3 dark:bg-muted">
           <span className="text-[10px] font-semibold text-muted-foreground tracking-widest">
             {dayName}
           </span>
