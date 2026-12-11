@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import {
+  Funnel_Display,
+  Funnel_Sans,
+  Geist,
+  Geist_Mono,
+} from 'next/font/google';
 
 import SocketPrewarm from '@/components/socket-prewarm';
 import { getCachedUserSettings } from '@/lib/rsc-cache';
@@ -16,6 +21,19 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
+});
+
+// dark theme only, so not preloaded
+const funnelSans = Funnel_Sans({
+  variable: '--font-funnel-sans',
+  subsets: ['latin'],
+  preload: false,
+});
+
+const funnelDisplay = Funnel_Display({
+  variable: '--font-funnel-display',
+  subsets: ['latin'],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -61,7 +79,7 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${funnelSans.variable} ${funnelDisplay.variable} antialiased`}
         suppressHydrationWarning
       >
         <Providers

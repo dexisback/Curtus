@@ -39,15 +39,13 @@ export default async function DashboardGroupLayout({
     <MobileNavProvider>
       <div className="flex min-h-dvh w-full max-w-[100vw] bg-background bg-[image:var(--panel-texture-image)] bg-[length:420px_420px]">
         <Sidebar userName={user.name} />
-        <main className="relative flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-[image:radial-gradient(ellipse_72%_52%_at_50%_-8%,color-mix(in_oklch,var(--color-cta)_10%,transparent)_0%,transparent_60%),var(--app-hatch),var(--panel-texture-image)] bg-[length:auto,auto,360px_360px]">
+        <main className="relative flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-[image:radial-gradient(ellipse_72%_52%_at_50%_-8%,color-mix(in_oklch,var(--color-cta)_10%,transparent)_0%,transparent_60%),var(--app-hatch),var(--panel-texture-image)] bg-[length:auto,auto,360px_360px] dark:bg-none">
           <div
-            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_78%_54%_at_50%_34%,color-mix(in_oklch,var(--color-card)_45%,transparent)_0%,transparent_62%)]
-            dark:bg-[radial-gradient(ellipse_78%_54%_at_50%_34%,rgb(255_255_255/0.035)_0%,transparent_62%)]"
+            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_78%_54%_at_50%_34%,color-mix(in_oklch,var(--color-card)_45%,transparent)_0%,transparent_62%)] dark:hidden"
             aria-hidden
           />
           <div
-            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_118%_118%_at_50%_48%,transparent_58%,color-mix(in_oklch,var(--foreground)_3%,transparent)_100%)]
-            dark:bg-[radial-gradient(ellipse_118%_118%_at_50%_48%,transparent_55%,rgb(0_0_0/0.24)_100%)]"
+            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_118%_118%_at_50%_48%,transparent_58%,color-mix(in_oklch,var(--foreground)_3%,transparent)_100%)] dark:hidden"
             aria-hidden
           />
           <DashboardNavbar user={user} />

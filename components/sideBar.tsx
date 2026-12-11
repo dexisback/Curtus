@@ -436,9 +436,8 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
         className="fixed inset-y-0 left-0 z-[140] flex min-h-dvh w-[min(17rem,calc(100vw-2.75rem))]
           shrink-0 pl-[env(safe-area-inset-left,0px)] lg:pl-0 flex-col overflow-hidden border-r border-border/35 bg-card lg:bg-muted/50 lg:bg-[image:var(--panel-texture-image)] lg:bg-[length:340px_340px]
           shadow-[0_14px_40px_rgb(22_25_37/0.1),inset_-1px_0_0_rgba(255,255,255,0.52),inset_-10px_0_20px_-14px_rgba(22,25,37,0.05),inset_0_0_0_1px_rgba(22,25,37,0.02)]
-          dark:border-border/50 dark:bg-[color:var(--panel-texture-bg)] dark:shadow-[0_16px_44px_rgb(0_0_0/0.38),inset_-1px_0_0_rgba(255,255,255,0.04),inset_-12px_0_24px_-12px_rgb(0_0_0/0.32)]
-          lg:sticky lg:top-0 lg:self-start lg:inset-auto lg:z-auto lg:h-dvh lg:min-h-dvh lg:w-auto lg:max-h-dvh lg:shadow-[inset_-1px_0_0_rgba(255,255,255,0.52),inset_-10px_0_20px_-14px_rgba(22,25,37,0.05),inset_0_0_0_1px_rgba(22,25,37,0.02)]
-          dark:lg:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04),inset_-12px_0_24px_-12px_rgb(0_0_0/0.32)]"
+          dark:border-dashed dark:border-white/[0.14] dark:bg-background dark:shadow-none
+          lg:sticky lg:top-0 lg:self-start lg:inset-auto lg:z-auto lg:h-dvh lg:min-h-dvh lg:w-auto lg:max-h-dvh lg:shadow-[inset_-1px_0_0_rgba(255,255,255,0.52),inset_-10px_0_20px_-14px_rgba(22,25,37,0.05),inset_0_0_0_1px_rgba(22,25,37,0.02)] dark:lg:bg-background dark:lg:shadow-none"
       >
         {(lgUp || mobileNavOpen) && (
           <m.button
@@ -489,7 +488,7 @@ export default function Sidebar({ userName }: { userName?: string | null }) {
                       'flex min-h-[42px] items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg px-2.5 py-[9px] ' +
                       'text-[11.5px] font-medium transition-[background-color,color] duration-150 ' +
                       (active
-                        ? 'bg-[color:color-mix(in_oklch,var(--color-cta)_14%,white)] text-foreground shadow-[inset_0_0_0_1px_rgba(199,154,122,0.28)] dark:text-[#161925] dark:shadow-[inset_0_0_0_1px_rgba(22,25,37,0.08)]'
+                        ? 'bg-[color:color-mix(in_oklch,var(--color-cta)_14%,white)] text-foreground shadow-[inset_0_0_0_1px_rgba(199,154,122,0.28)] dark:bg-white/[0.07] dark:text-foreground dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
                         : 'text-foreground/70 hover:bg-accent/55 hover:text-foreground')
                     }
                   >

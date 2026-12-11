@@ -87,7 +87,9 @@ function Toggle({
       onClick={() => onChange(!checked)}
       className="relative h-6 w-11 rounded-full transition-colors duration-200 disabled:opacity-60"
       style={{
-        background: checked ? 'var(--color-cta)' : 'oklch(0.82 0.005 75)',
+        background: checked
+          ? 'var(--color-cta)'
+          : 'var(--switch-off, oklch(0.82 0.005 75))',
       }}
     >
       <m.span
@@ -274,7 +276,7 @@ export default function SettingsClient({
 
         <div
           className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] rounded-2xl border border-border/50 p-5
-          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))]"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border/50 pb-4">
             <div className="flex items-start gap-3">
@@ -424,7 +426,7 @@ export default function SettingsClient({
 
         <div
           className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] rounded-2xl border border-border/50 p-5
-          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))]"
         >
           <SectionHeader
             icon={Settings}
@@ -484,7 +486,7 @@ export default function SettingsClient({
 
         <div
           className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] rounded-2xl border border-border/50 p-5
-          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))]"
         >
           <SectionHeader
             icon={Clock}
@@ -517,7 +519,7 @@ export default function SettingsClient({
 
         <div
           className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] rounded-2xl border border-border/50 p-5
-          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))]"
         >
           <SectionHeader
             icon={Bell}

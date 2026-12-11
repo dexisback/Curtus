@@ -14,7 +14,7 @@ const LB_INNER = LB_OUTER - LB_GAP;
 const LB_SHADOW = [
   '0 1px 3px rgba(22,25,37,0.05)',
   '0 12px 34px rgba(115,85,62,0.07)',
-  'inset 0 1px 0 rgba(255,255,255,0.38)',
+  'inset 0 1px 0 rgb(255 255 255 / calc(0.38 * var(--edge-k, 1)))',
 ].join(',');
 
 const RANK_COLORS: Record<number, string> = {
@@ -72,7 +72,7 @@ export default function Leaderboard({
           }}
         >
           <div
-            className="relative flex h-full w-full flex-col overflow-hidden border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.62)] dark:border-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]"
+            className="relative flex h-full w-full flex-col overflow-hidden border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/calc(0.62*var(--edge-k,1)))] dark:border-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]"
             style={{ borderRadius: `${LB_INNER}px` }}
           >
             <div className="min-h-0 flex-1 px-1.5 py-1.5">

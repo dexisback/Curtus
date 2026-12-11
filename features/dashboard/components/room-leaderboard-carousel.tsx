@@ -397,7 +397,7 @@ export default function RoomLeaderboardCarousel({
                     'focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
                     (cardClickable ? 'cursor-pointer ' : '') +
                     (video.state === 'live'
-                      ? 'bg-[#161925] ring-1 ring-[#161925]/90'
+                      ? 'bg-[#161925] ring-1 ring-[#161925]/90 dark:bg-[#0a0a0b] dark:ring-white/10'
                       : 'bg-card ring-1 ring-inset ring-black/[0.03] transition-[background-color] duration-150 hover:bg-muted/35 dark:ring-white/[0.045]')
                   }
                 >

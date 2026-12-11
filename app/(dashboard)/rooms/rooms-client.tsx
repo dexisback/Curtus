@@ -358,7 +358,7 @@ export default function RoomsClient({
 
         <section className="shadow-float order-2 min-h-0 rounded-2xl border border-border/40 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-3 ring-1 ring-inset ring-black/[0.028] lg:h-[88%] lg:self-center dark:ring-white/[0.045]">
           {boards.length > 0 ? (
-            <div className="h-full rounded-xl border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] dark:border-white/[0.05]">
+            <div className="h-full rounded-xl border border-black/[0.03] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/calc(0.55*var(--edge-k,1)))] dark:border-white/[0.05]">
               <LiveRoomCarousel boards={boards} currentUserId={currentUserId} />
             </div>
           ) : (

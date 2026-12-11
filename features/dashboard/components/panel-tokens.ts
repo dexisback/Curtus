@@ -3,7 +3,7 @@
 export const PANEL_SHADOW = [
   '0 1px 3px rgba(22,25,37,0.036)',
   '0 14px 40px rgba(112,82,62,0.056)',
-  'inset 0 1px 0 rgba(255,255,255,0.34)',
+  'inset 0 1px 0 rgb(255 255 255 / calc(0.34 * var(--edge-k, 1)))',
 ].join(',');
 
 export const OUTER_RADIUS = 22;

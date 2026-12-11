@@ -46,7 +46,7 @@ type Props = {
 
 /** Same card as the settings page: one surface, content sits straight in it. */
 const CARD =
-  'flex min-h-0 flex-col rounded-2xl border border-border/50 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5';
+  'flex min-h-0 flex-col rounded-2xl border border-border/50 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))] sm:p-5';
 
 const HEADER_BUTTON =
   'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-card/80 px-3 text-[11.5px] font-medium text-foreground/90 transition-colors hover:bg-accent/60';
@@ -296,7 +296,7 @@ export default function RoomClient({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={QUICK}
-                className="relative flex min-h-[18rem] flex-1 flex-col overflow-hidden rounded-xl bg-[#161925] lg:min-h-0"
+                className="relative flex min-h-[18rem] flex-1 flex-col overflow-hidden rounded-xl bg-[#161925] lg:min-h-0 dark:bg-[#0a0a0b]"
               >
                 <button
                   type="button"

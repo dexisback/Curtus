@@ -112,50 +112,60 @@
 }
 
 .dark {
-  /* Deep neutral canvas (~#161925 family) */
-  --background: oklch(0.21 0.022 265);
-  --foreground: oklch(0.962 0.006 78);
-  --card: oklch(0.238 0.018 268);
-  --card-foreground: oklch(0.962 0.006 78);
-  --popover: oklch(0.255 0.019 268);
-  --popover-foreground: oklch(0.962 0.006 78);
-  --primary: oklch(0.962 0.006 78);
-  --primary-foreground: oklch(0.185 0.016 265);
-  --secondary: oklch(0.27 0.018 268);
-  --secondary-foreground: oklch(0.962 0.006 78);
-  --muted: oklch(0.268 0.017 268);
-  --muted-foreground: oklch(0.68 0.014 78);
-  --accent: oklch(0.3 0.02 268);
-  --accent-foreground: oklch(0.962 0.006 78);
-  --destructive: oklch(0.5 0.2 25);
-  --border: oklch(0.35 0.02 268);
-  --input: oklch(0.35 0.02 268);
+  /* neutral near-black (after designeer.xyz), warm clay accent */
+  --background: #121212;
+  --foreground: #fafafa;
+  --card: #1b1b1e;
+  --card-foreground: #fafafa;
+  --popover: #1f1f22;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #121212;
+  --secondary: #1f1f22;
+  --secondary-foreground: #fafafa;
+  --muted: #26262a;
+  --muted-foreground: #a8a8ad;
+  --accent: #2a2a2e;
+  --accent-foreground: #fafafa;
+  --destructive: #ff6568;
+  /* solid, so border-border/50 stays visible */
+  --border: #38383d;
+  --input: #3f3f45;
   --ring: oklch(0.58 0.05 54);
   --cta: oklch(0.652 0.072 54);
   --cta-foreground: oklch(0.98 0.012 82);
-  --sidebar: oklch(0.205 0.017 265);
-  --sidebar-foreground: oklch(0.962 0.006 78);
-  --sidebar-primary: oklch(0.962 0.006 78);
-  --sidebar-primary-foreground: oklch(0.185 0.016 265);
-  --sidebar-accent: oklch(0.28 0.02 268);
-  --sidebar-accent-foreground: oklch(0.962 0.006 78);
-  --sidebar-border: oklch(0.35 0.02 268);
+  --sidebar: #121212;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #121212;
+  --sidebar-accent: #26262a;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #38383d;
   --sidebar-ring: oklch(0.58 0.05 54);
-  --panel-texture-bg: oklch(0.248 0.019 268);
-  --panel-texture-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  --shadow-ambient-sm: 0 1px 3px rgb(0 0 0 / 0.2), 0 16px 44px rgb(0 0 0 / 0.2);
-  --shadow-ambient-md:
-    0 2px 6px rgb(0 0 0 / 0.24), 0 26px 60px rgb(0 0 0 / 0.26);
+  --panel-texture-bg: #18181a;
+  --panel-texture-image: none;
+  --shadow-ambient-sm: 0 2px 6px -3px rgb(0 0 0 / 0.3);
+  --shadow-ambient-md: 0 8px 24px -6px rgb(0 0 0 / 0.6);
   --shadow-float:
-    0 1px 2px rgb(0 0 0 / 0.2), 0 16px 44px rgb(0 0 0 / 0.24),
-    inset 0 1px 0 rgb(255 255 255 / 0.045);
-  --app-hatch: repeating-linear-gradient(
-    -48deg,
-    rgb(255 255 255 / 0.018) 0px,
-    rgb(255 255 255 / 0.018) 1px,
-    transparent 1px,
-    transparent 11px
-  );
+    0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.6);
+  --app-hatch: none;
+  --edge-k: 0.08; /* dims the white top highlight on cards */
+  --switch-off: #3f3f45;
+}
+
+.dark .app-empty-atmosphere::before {
+  display: none;
+}
+
+/* auth pages are always light, so they keep their font */
+.dark body:not(:has(.light-only)) {
+  --font-geist-sans: var(--font-funnel-sans);
+  background-image: none;
+}
+
+.dark body:not(:has(.light-only)) :is(h1, h2, h3) {
+  font-family: var(--font-funnel-display), var(--font-funnel-sans), sans-serif;
+  letter-spacing: -0.01em;
 }
 
 @keyframes app-shimmer-sweep {
@@ -210,6 +220,28 @@
       0 1px 2px rgb(22 25 37 / 0.04),
       0 6px 16px color-mix(in oklch, var(--cta) 8%, transparent),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+  /* raised button */
+  .dark .app-cta-surface {
+    background-color: var(--cta);
+    background-image: linear-gradient(rgb(255 255 255 / 0.12), transparent);
+    box-shadow:
+      0 2px 6px -2px rgb(0 0 0 / 0.6),
+      inset 0 1px 0 rgb(255 255 255 / 0.2),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .dark .app-cta-surface:hover:not(:disabled) {
+      background-color: color-mix(in oklch, var(--cta) 90%, white);
+      box-shadow:
+        0 4px 12px -4px color-mix(in oklch, var(--cta) 50%, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 0 0 1px rgb(255 255 255 / 0.1);
+    }
+  }
+  .dark .app-cta-surface:active:not(:disabled) {
+    background-color: color-mix(in oklch, var(--cta) 90%, black);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
   }
   /**
    * Intentional empty / low-data regions — faint radial bloom + hatch,

@@ -131,7 +131,7 @@ export default function ProfileHeaderEditor({
     <>
       <div
         className="bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] grid grid-cols-[1fr_auto] gap-4 rounded-2xl border border-border/50 p-5
-          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          shadow-[0_1px_2px_rgba(17,24,39,0.04),0_6px_18px_rgba(17,24,39,0.07),inset_0_1px_0_rgb(255_255_255/calc(0.5*var(--edge-k,1)))]"
       >
         <div className="flex items-center gap-4">
           <AvatarWithFallback

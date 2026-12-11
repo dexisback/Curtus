@@ -274,7 +274,7 @@ export default function LibraryClient({
         </div>
 
         <section className="rounded-2xl border border-border/45 bg-[color:var(--panel-texture-bg)] bg-[image:var(--panel-texture-image)] bg-[length:340px_340px] p-3 shadow-float">
-          <div className="flex flex-col rounded-xl border border-black/[0.03] bg-card p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.58)] dark:border-white/[0.05]">
+          <div className="flex flex-col rounded-xl border border-black/[0.03] bg-card p-3 shadow-[inset_0_1px_0_rgb(255_255_255/calc(0.58*var(--edge-k,1)))] dark:border-white/[0.05]">
             <p className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground antialiased">
               Saved links
             </p>

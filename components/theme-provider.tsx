@@ -22,7 +22,7 @@ const ThemeContext = createContext<{
 
 const STORAGE = 'svm-theme';
 /** --background in each theme, for the phone's browser bar. */
-const BAR_COLOR: Record<Theme, string> = { light: '#f5f2ed', dark: '#131823' };
+const BAR_COLOR: Record<Theme, string> = { light: '#f5f2ed', dark: '#121212' };
 
 function readInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
