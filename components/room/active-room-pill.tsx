@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { ENTER, EXIT, QUICK } from '@/lib/ui-motion';
@@ -14,8 +14,7 @@ import {
   VideoOff,
 } from 'lucide-react';
 import { useStudyTimer } from '@/components/study-timer-provider';
-import { formatClock } from '@/lib/study-time-format';
-import { computeSelfTimerTotalSeconds } from '@/lib/timer-sync';
+import SelfStudyClock from '@/components/timer/self-study-clock';
 import { useActiveRoom } from './active-room-provider';
 
 const MEDIA_BUTTON =
@@ -37,7 +36,7 @@ export default function ActiveRoomPill() {
     toggleMic,
     exit,
   } = useActiveRoom();
-  const timer = useStudyTimer();
+  const { active: studying } = useStudyTimer();
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -60,15 +59,15 @@ export default function ActiveRoomPill() {
   }, [open]);
 
   let dot = 'bg-muted-foreground/50';
-  let label = 'In room';
+  let label: ReactNode = 'In room';
   if (status === 'replaced') {
     label = 'In another tab';
   } else if (status !== 'live') {
     dot = 'bg-amber-500 animate-pulse';
     label = status === 'reconnecting' ? 'Reconnecting…' : 'Joining…';
-  } else if (timer.active) {
+  } else if (studying) {
     dot = 'bg-emerald-500 motion-safe:animate-pulse';
-    label = formatClock(computeSelfTimerTotalSeconds(timer));
+    label = <SelfStudyClock />;
   }
 
   const offset = reduceMotion ? 0 : -8;

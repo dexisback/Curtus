@@ -35,5 +35,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "server/**", "curtus-demo/**", "curtus-testimonials/**"]
+  "exclude": ["node_modules", "server/**", "curtus-demo/**"]
 }

@@ -45,7 +45,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
         type="button"
         whileTap={{ scale: 0.96 }}
         onClick={() => (mobileNavOpen ? toggleMobileNav() : openMobileNav())}
-        className="-ml-0.5 flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border/50 bg-card/92 text-foreground/80 shadow-float backdrop-blur-md transition-colors hover:bg-muted/55 lg:hidden"
+        className="-ml-0.5 flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border/50 bg-card/92 text-foreground/80 shadow-float transition-colors hover:bg-muted/55 lg:hidden"
         aria-expanded={mobileNavOpen}
         aria-controls="dashboard-sidebar"
         aria-label={
@@ -58,7 +58,7 @@ export default function DashboardNavbar({ user }: { user: UserLite }) {
       <m.nav
         initial={false}
         id="dashboard-top-nav-controls"
-        className="shadow-float relative z-[138] ml-auto flex w-fit max-w-full min-w-0 items-center gap-0.5 rounded-2xl border border-border/50 bg-card/92 py-1 pl-1 pr-1 backdrop-blur-md
+        className="shadow-float relative z-[138] ml-auto flex w-fit max-w-full min-w-0 items-center gap-0.5 rounded-2xl border border-border/50 bg-card/92 py-1 pl-1 pr-1
           lg:ml-0"
       >
         <ActiveRoomPill />

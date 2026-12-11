@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import { ChevronDown, Trophy } from 'lucide-react';
-import { useStudyTimer } from '@/components/study-timer-provider';
+import SelfStudyClock from '@/components/timer/self-study-clock';
 import type { LeaderboardEntry, Period } from '@/lib/leaderboard';
-import { computeSelfTimerTotalSeconds } from '@/lib/timer-sync';
 import { formatClock } from '@/lib/study-time-format';
 import AvatarWithFallback from '@/components/ui/avatar-with-fallback';
 import ProfileModal, {
@@ -60,7 +59,6 @@ export default function LeaderboardClient({
   currentUserImage,
   rooms,
 }: Props) {
-  const { active, elapsedSeconds, todaySeconds } = useStudyTimer();
   const [scope, setScope] = useState<'global' | 'room'>('global');
   const [period, setPeriod] = useState<Period>('daily');
   const [roomId, setRoomId] = useState<string>(rooms[0]?.id ?? '');
@@ -184,13 +182,12 @@ export default function LeaderboardClient({
           isSelf: true,
         }
       : null;
-  // week and month totals come from the server; add whatever is running now
-  const liveSelfSeconds = computeSelfTimerTotalSeconds({
-    active,
-    todaySeconds:
-      period === 'daily' ? todaySeconds : (me?.totalSeconds ?? todaySeconds),
-    elapsedSeconds,
-  });
+  // week and month totals come from the server; the clock adds what's running now
+  const selfClock = (
+    <SelfStudyClock
+      baseSeconds={period === 'daily' ? undefined : me?.totalSeconds}
+    />
+  );
 
   return (
     <>
@@ -317,7 +314,7 @@ export default function LeaderboardClient({
                     {currentUserName ?? 'You'}
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                    {formatClock(liveSelfSeconds)}
+                    {selfClock}
                   </span>
                 </div>
               </div>
@@ -410,9 +407,7 @@ export default function LeaderboardClient({
                         </span>
 
                         <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                          {formatClock(
-                            isMe ? liveSelfSeconds : entry.totalSeconds,
-                          )}
+                          {isMe ? selfClock : formatClock(entry.totalSeconds)}
                         </span>
                       </m.button>
                     </li>
@@ -455,7 +450,7 @@ export default function LeaderboardClient({
                     You
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                    {formatClock(liveSelfSeconds)}
+                    {selfClock}
                   </span>
                 </div>
               </div>

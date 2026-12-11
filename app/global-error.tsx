@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { logger } from '@/lib/logger';
 
 export default function GlobalError({
   error,
@@ -11,9 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    logger.error('Global app error boundary caught exception', {
-      event_name: 'ui.global_error',
-      error_code: 'UI_GLOBAL_ERROR',
+    console.error('Global app error boundary caught exception', {
       name: error.name,
       message: error.message,
       digest: error.digest ?? null,

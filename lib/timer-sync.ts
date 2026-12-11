@@ -10,16 +10,6 @@ export type SelfStudyTimerSlice = {
   todaySeconds: number;
 };
 
-export function computeSelfTimerTotalSeconds(params: {
-  active: boolean;
-  todaySeconds: number;
-  elapsedSeconds: number;
-}): number {
-  const base = Math.max(0, Math.floor(params.todaySeconds));
-  if (!params.active) return base;
-  return base + Math.max(0, Math.floor(params.elapsedSeconds));
-}
-
 /** A session running since before 05:00 only counts from 05:00 today. */
 export function sinceTodayMs(startedAtMs: number, now = new Date()): number {
   return Math.max(startedAtMs, studyDayStart(getStudyDate(now)).getTime());

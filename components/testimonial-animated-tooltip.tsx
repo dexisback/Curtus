@@ -15,31 +15,31 @@ const people: TestimonialPerson[] = [
     id: 1,
     name: 'Diptanshu',
     designation: 'UI/UX designer',
-    image: '/curtus-testimonials/diptanshutsx-pfp.png',
+    image: '/curtus-testimonials/diptanshutsx-pfp.webp',
   },
   {
     id: 2,
     name: 'LowkeyDevs',
     designation: 'Platform Dev',
-    image: '/curtus-testimonials/lowkeydevs-pfp.png',
+    image: '/curtus-testimonials/lowkeydevs-pfp.webp',
   },
   {
     id: 3,
     name: 'Subhraneel',
     designation: 'FullStack and Agentic Engineer',
-    image: '/curtus-testimonials/subhraneel-pfp.png',
+    image: '/curtus-testimonials/subhraneel-pfp.webp',
   },
   {
     id: 4,
     name: 'Vennictus',
     designation: 'Fullstack Dev',
-    image: '/curtus-testimonials/vennictus-pfp.png',
+    image: '/curtus-testimonials/vennictus-pfp.webp',
   },
   {
     id: 5,
     name: 'Yash',
     designation: 'Design | Film ',
-    image: '/curtus-testimonials/yash-pfp.png',
+    image: '/curtus-testimonials/yash-pfp.webp',
   },
 ];
 

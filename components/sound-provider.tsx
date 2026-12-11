@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   createContext,
@@ -9,18 +9,18 @@ import {
   useRef,
   useState,
   type MutableRefObject,
-} from "react";
+} from 'react';
 
-import { useServerUserSettings } from "@/components/server-user-settings";
+import { useServerUserSettings } from '@/components/server-user-settings';
 
 type SoundKind =
-  | "tap"
-  | "toggleOn"
-  | "toggleOff"
-  | "success"
-  | "error"
-  | "modalOpen"
-  | "modalClose";
+  | 'tap'
+  | 'toggleOn'
+  | 'toggleOff'
+  | 'success'
+  | 'error'
+  | 'modalOpen'
+  | 'modalClose';
 
 type SoundContextValue = {
   enabled: boolean;
@@ -30,16 +30,19 @@ type SoundContextValue = {
 };
 
 const SoundContext = createContext<SoundContextValue | null>(null);
-const STORAGE_KEY = "svm-sound-enabled";
+const STORAGE_KEY = 'svm-sound-enabled';
 
 function isReducedMotion() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function createContextSafe(ctxRef: MutableRefObject<AudioContext | null>) {
-  if (typeof window === "undefined") return null;
-  const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (typeof window === 'undefined') return null;
+  const Ctx =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
   if (!Ctx) return null;
   if (!ctxRef.current) ctxRef.current = new Ctx();
   return ctxRef.current;
@@ -54,7 +57,13 @@ function makeEnv(
     decay = 0.06,
     release = 0.02,
     delay = 0,
-  }: { gain?: number; attack?: number; decay?: number; release?: number; delay?: number },
+  }: {
+    gain?: number;
+    attack?: number;
+    decay?: number;
+    release?: number;
+    delay?: number;
+  },
 ) {
   const node = ctx.createGain();
   node.connect(destination);
@@ -69,7 +78,7 @@ function playTone(
   ctx: AudioContext,
   destination: AudioNode,
   {
-    type = "sine",
+    type = 'sine',
     startHz,
     endHz,
     fmRatio,
@@ -92,11 +101,17 @@ function playTone(
     delay?: number;
   },
 ) {
-  const { node, startAt, endAt } = makeEnv(ctx, destination, { gain, attack, decay, release, delay });
+  const { node, startAt, endAt } = makeEnv(ctx, destination, {
+    gain,
+    attack,
+    decay,
+    release,
+    delay,
+  });
   const osc = ctx.createOscillator();
   osc.type = type;
   osc.frequency.setValueAtTime(startHz, startAt);
-  if (typeof endHz === "number" && endHz !== startHz) {
+  if (typeof endHz === 'number' && endHz !== startHz) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, endHz), endAt);
   }
 
@@ -105,7 +120,7 @@ function playTone(
   if (fmRatio && fmDepth > 0) {
     fmOsc = ctx.createOscillator();
     fmGain = ctx.createGain();
-    fmOsc.type = "sine";
+    fmOsc.type = 'sine';
     fmOsc.frequency.setValueAtTime(startHz * fmRatio, startAt);
     fmGain.gain.setValueAtTime(fmDepth, startAt);
     fmOsc.connect(fmGain);
@@ -121,26 +136,65 @@ function playTone(
 
 function playError(ctx: AudioContext, destination: AudioNode) {
   const low = ctx.createBiquadFilter();
-  low.type = "lowpass";
+  low.type = 'lowpass';
   low.frequency.value = 1200;
   low.connect(destination);
 
-  playTone(ctx, low, { type: "sawtooth", startHz: 320, endHz: 140, gain: 0.17, decay: 0.18, release: 0.05 });
-  playTone(ctx, low, { type: "square", startHz: 180, endHz: 90, gain: 0.12, decay: 0.15, release: 0.04, delay: 0.03 });
+  playTone(ctx, low, {
+    type: 'sawtooth',
+    startHz: 320,
+    endHz: 140,
+    gain: 0.17,
+    decay: 0.18,
+    release: 0.05,
+  });
+  playTone(ctx, low, {
+    type: 'square',
+    startHz: 180,
+    endHz: 90,
+    gain: 0.12,
+    decay: 0.15,
+    release: 0.04,
+    delay: 0.03,
+  });
 }
 
 function playSuccess(ctx: AudioContext, destination: AudioNode) {
-  playTone(ctx, destination, { type: "sine", startHz: 523, gain: 0.12, attack: 0.003, decay: 0.16, release: 0.06 });
-  playTone(ctx, destination, { type: "sine", startHz: 659, gain: 0.1, attack: 0.003, decay: 0.16, release: 0.06, delay: 0.07 });
-  playTone(ctx, destination, { type: "sine", startHz: 784, endHz: 880, gain: 0.1, attack: 0.003, decay: 0.18, release: 0.07, delay: 0.14 });
+  playTone(ctx, destination, {
+    type: 'sine',
+    startHz: 523,
+    gain: 0.12,
+    attack: 0.003,
+    decay: 0.16,
+    release: 0.06,
+  });
+  playTone(ctx, destination, {
+    type: 'sine',
+    startHz: 659,
+    gain: 0.1,
+    attack: 0.003,
+    decay: 0.16,
+    release: 0.06,
+    delay: 0.07,
+  });
+  playTone(ctx, destination, {
+    type: 'sine',
+    startHz: 784,
+    endHz: 880,
+    gain: 0.1,
+    attack: 0.003,
+    decay: 0.18,
+    release: 0.07,
+    delay: 0.14,
+  });
 }
 
 function readInitialEnabled() {
-  if (typeof window === "undefined") return true;
+  if (typeof window === 'undefined') return true;
   try {
     const v = localStorage.getItem(STORAGE_KEY);
-    if (v === "0") return false;
-    if (v === "1") return true;
+    if (v === '0') return false;
+    if (v === '1') return true;
   } catch {
     // ignore
   }
@@ -148,9 +202,9 @@ function readInitialEnabled() {
 }
 
 function persistSoundEnabled(value: boolean) {
-  void fetch("/api/settings", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+  void fetch('/api/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ soundEnabled: value }),
   }).catch(() => {});
 }
@@ -165,7 +219,7 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     if (!server) return;
     try {
-      localStorage.setItem(STORAGE_KEY, server.soundEnabled ? "1" : "0");
+      localStorage.setItem(STORAGE_KEY, server.soundEnabled ? '1' : '0');
     } catch {
       // ignore
     }
@@ -174,7 +228,7 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   const setEnabled = useCallback((value: boolean) => {
     setEnabledState(value);
     try {
-      localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
+      localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
     } catch {
       // ignore
     }
@@ -190,15 +244,15 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
       if ((!enabled && !opts?.force) || isReducedMotion()) return;
       const ctx = createContextSafe(ctxRef);
       if (!ctx) return;
-      if (ctx.state === "suspended") {
+      if (ctx.state === 'suspended') {
         await ctx.resume();
       }
       const destination = ctx.destination;
 
       switch (kind) {
-        case "tap":
+        case 'tap':
           playTone(ctx, destination, {
-            type: "sine",
+            type: 'sine',
             startHz: 1300,
             fmRatio: 0.5,
             fmDepth: 100,
@@ -208,24 +262,58 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
             release: 0.005,
           });
           break;
-        case "toggleOn":
-          playTone(ctx, destination, { startHz: 2093, gain: 0.11, decay: 0.012, release: 0.004 });
-          playTone(ctx, destination, { startHz: 3136, gain: 0.1, decay: 0.012, release: 0.004, delay: 0.025 });
+        case 'toggleOn':
+          playTone(ctx, destination, {
+            startHz: 2093,
+            gain: 0.11,
+            decay: 0.012,
+            release: 0.004,
+          });
+          playTone(ctx, destination, {
+            startHz: 3136,
+            gain: 0.1,
+            decay: 0.012,
+            release: 0.004,
+            delay: 0.025,
+          });
           break;
-        case "toggleOff":
-          playTone(ctx, destination, { startHz: 3136, gain: 0.11, decay: 0.012, release: 0.004 });
-          playTone(ctx, destination, { startHz: 2093, gain: 0.1, decay: 0.012, release: 0.004, delay: 0.025 });
+        case 'toggleOff':
+          playTone(ctx, destination, {
+            startHz: 3136,
+            gain: 0.11,
+            decay: 0.012,
+            release: 0.004,
+          });
+          playTone(ctx, destination, {
+            startHz: 2093,
+            gain: 0.1,
+            decay: 0.012,
+            release: 0.004,
+            delay: 0.025,
+          });
           break;
-        case "modalOpen":
-          playTone(ctx, destination, { startHz: 430, endHz: 1400, gain: 0.09, decay: 0.08, release: 0.025 });
+        case 'modalOpen':
+          playTone(ctx, destination, {
+            startHz: 430,
+            endHz: 1400,
+            gain: 0.09,
+            decay: 0.08,
+            release: 0.025,
+          });
           break;
-        case "modalClose":
-          playTone(ctx, destination, { startHz: 730, endHz: 430, gain: 0.08, decay: 0.08, release: 0.025 });
+        case 'modalClose':
+          playTone(ctx, destination, {
+            startHz: 730,
+            endHz: 430,
+            gain: 0.08,
+            decay: 0.08,
+            release: 0.025,
+          });
           break;
-        case "success":
+        case 'success':
           playSuccess(ctx, destination);
           break;
-        case "error":
+        case 'error':
           playError(ctx, destination);
           break;
       }
@@ -238,13 +326,15 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     [enabled, toggleEnabled, setEnabled, play],
   );
 
-  return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;
+  return (
+    <SoundContext.Provider value={value}>{children}</SoundContext.Provider>
+  );
 }
 
 export function useSound() {
   const ctx = useContext(SoundContext);
-  if (!ctx) throw new Error("useSound must be used inside SoundProvider");
+  if (!ctx) throw new Error('useSound must be used inside SoundProvider');
   return ctx;
 }
 
-// — @web-kits/audio context: play UI sounds, reduced-motion guard.
+// — UI sound context: play UI sounds, reduced-motion guard.

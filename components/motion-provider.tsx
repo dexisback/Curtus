@@ -5,8 +5,8 @@ import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { PRESS } from '@/lib/ui-motion';
 
 /**
- * Loads Motion's feature bundle (domMax) as a deferred chunk so `m` components
- * stay tiny on the critical path. Wrap once near the root of the app.
+ * Gives `m` components Motion's full feature set (domMax), loaded with the
+ * page so enter animations start at hydration. Wrap once near the root.
  * reducedMotion="user" skips transform animations when the OS asks for less motion.
  * PRESS replaces Motion's default spring, which overshoots on press feedback.
  */

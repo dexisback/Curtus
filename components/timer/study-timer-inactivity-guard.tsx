@@ -20,12 +20,7 @@ export default function StudyTimerInactivityGuard({
   promptAfterSeconds = ONE_HOUR_SECONDS,
   responseWindowSeconds = RESPONSE_WINDOW_SECONDS,
 }: Props) {
-  const {
-    active,
-    sessionElapsedSeconds: elapsedSeconds,
-    busy,
-    toggle,
-  } = useStudyTimer();
+  const { active, startedAtMs, busy, toggle } = useStudyTimer();
 
   const [open, setOpen] = useState(false);
   const [deadlineMs, setDeadlineMs] = useState<number | null>(null);
@@ -49,23 +44,21 @@ export default function StudyTimerInactivityGuard({
     });
   }, [active, promptAfterSeconds]);
 
-  // Open prompt when we cross the next threshold.
+  // Open the prompt when the session reaches the next threshold. Checks the
+  // wall clock each second without re-rendering, so sleep can't delay it.
   useEffect(() => {
-    if (!active) return;
-    if (open) return;
-
-    const nextAt = nextPromptAtSecondsRef.current;
-    if (elapsedSeconds < nextAt) return;
-
-    autoStopFiredRef.current = false;
-    const now = Date.now();
-    promptedAtRef.current = now;
-    queueMicrotask(() => {
+    if (!active || startedAtMs === null || open) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      if (now - startedAtMs < nextPromptAtSecondsRef.current * 1000) return;
+      autoStopFiredRef.current = false;
+      promptedAtRef.current = now;
       setOpen(true);
       setNowMs(now);
       setDeadlineMs(now + responseWindowSeconds * 1000);
-    });
-  }, [active, elapsedSeconds, open, responseWindowSeconds]);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [active, startedAtMs, open, responseWindowSeconds]);
 
   // Tick while open for countdown.
   useEffect(() => {
@@ -106,7 +99,10 @@ export default function StudyTimerInactivityGuard({
   }, [active, deadlineMs, nowMs, open, toggle]);
 
   const scheduleNextPrompt = () => {
-    const current = Math.max(0, elapsedSeconds);
+    const current =
+      startedAtMs === null
+        ? 0
+        : Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
     const nextMultiple =
       (Math.floor(current / promptAfterSeconds) + 1) * promptAfterSeconds;
     nextPromptAtSecondsRef.current = Math.max(nextMultiple, current + 1);

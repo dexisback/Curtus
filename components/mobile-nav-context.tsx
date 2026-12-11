@@ -48,8 +48,3 @@ export function useMobileNav(): MobileNavContextValue {
   }
   return ctx;
 }
-
-/** Navbar may render outside provider in previews — avoid throwing. */
-export function useMobileNavSafe(): MobileNavContextValue | null {
-  return useContext(MobileNavContext);
-}

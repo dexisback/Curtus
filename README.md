@@ -109,7 +109,7 @@ Code used by both the app and the socket server lives in `shared/`.
 - **Frontend Application**: [Next.js 16](https://nextjs.org/) (App Router), React 19
 - **Video and voice**: [LiveKit](https://livekit.io/) (WebRTC SFU)
 - **Styling & Components**: [Tailwind CSS v4](https://tailwindcss.com/), Radix UI, Shadcn
-- **Animation**: [Framer Motion](https://www.framer.com/motion/), [GSAP](https://gsap.com/)
+- **Animation**: [Motion](https://motion.dev/)
 - **Database Layer**: [Neon Postgres](https://neon.tech/), [Prisma v7 ORM](https://www.prisma.io/)
 - **Real-time Server**: [Socket.IO](https://socket.io/) (Node.js) for presence and chat
 - **Caching & Rate Limiting**: [Upstash Redis](https://upstash.com/), RateLimit, QStash

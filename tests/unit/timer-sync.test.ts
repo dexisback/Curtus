@@ -1,30 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computeSelfTimerTotalSeconds,
-  mergeSelfStudyTimer,
-} from '../../lib/timer-sync';
-
-describe('computeSelfTimerTotalSeconds', () => {
-  it('returns baseline when inactive', () => {
-    expect(
-      computeSelfTimerTotalSeconds({
-        active: false,
-        todaySeconds: 37,
-        elapsedSeconds: 10,
-      }),
-    ).toBe(37);
-  });
-
-  it('adds elapsed only once when active', () => {
-    expect(
-      computeSelfTimerTotalSeconds({
-        active: true,
-        todaySeconds: 37,
-        elapsedSeconds: 10,
-      }),
-    ).toBe(47);
-  });
-});
+import { mergeSelfStudyTimer } from '../../lib/timer-sync';
 
 describe('mergeSelfStudyTimer', () => {
   it('keeps merged self row at completed baseline seconds', () => {

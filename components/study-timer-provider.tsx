@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { useActiveRoom } from '@/components/room/active-room-provider';
+import { useNowSeconds } from '@/hooks/use-now-seconds';
 import { getSocket } from '@/lib/socket';
 import { sinceTodayMs, TIMER_POLL_INTERVAL_MS } from '@/lib/timer-sync';
 import {
@@ -29,10 +30,6 @@ type StudyTimerState = {
   todaySeconds: number;
   dayKey: string | null;
   redisAvailable: boolean;
-  /** Running session time that counts toward today. */
-  elapsedSeconds: number;
-  /** Total length of the running session. */
-  sessionElapsedSeconds: number;
   busy: boolean;
   toggle: (options?: { endedAtMs?: number }) => Promise<void>;
   refresh: () => Promise<void>;
@@ -81,7 +78,7 @@ export function StudyTimerProvider({
 }) {
   const [timer, setTimer] = useState(IDLE);
   const [busy, setBusy] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [studyDay, setStudyDay] = useState(() => getStudyDate(new Date()));
   const activeRoomId = useActiveRoom().room?.id ?? null;
   const activeRoomIdRef = useRef(activeRoomId);
 
@@ -97,7 +94,7 @@ export function StudyTimerProvider({
   const commit = useCallback((next: NormalizedTimerClientState) => {
     timerRef.current = next;
     setTimer(next);
-    setNowMs(Date.now());
+    setStudyDay(getStudyDate(new Date()));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -283,41 +280,35 @@ export function StudyTimerProvider({
     // entering a room beats right away, so the session is credited to it
   }, [runningSessionId, activeRoomId, refresh]);
 
+  // notices the 05:00 reset; reads the wall clock so it survives a sleeping laptop
   useEffect(() => {
-    if (!timer.active) return;
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    const id = setInterval(
+      () => setStudyDay(getStudyDate(new Date())),
+      timer.active ? 1000 : 60_000,
+    );
     return () => clearInterval(id);
   }, [timer.active]);
 
-  const newDay =
-    timer.dayKey !== null && getStudyDate(new Date(nowMs)) !== timer.dayKey;
+  const newDay = timer.dayKey !== null && studyDay !== timer.dayKey;
 
   useEffect(() => {
     if (newDay) void refresh();
   }, [newDay, refresh]);
 
-  const value = useMemo(() => {
-    const running = timer.active && timer.startedAtMs !== null;
-    return {
-      active: timer.active,
-      startedAtMs: timer.startedAtMs,
-      todaySeconds: newDay ? 0 : timer.todaySeconds,
-      dayKey: timer.dayKey,
-      redisAvailable: timer.redisAvailable,
-      elapsedSeconds: running
-        ? secondsBetween(
-            sinceTodayMs(timer.startedAtMs!, new Date(nowMs)),
-            nowMs,
-          )
-        : 0,
-      sessionElapsedSeconds: running
-        ? secondsBetween(timer.startedAtMs!, nowMs)
-        : 0,
-      busy,
-      toggle,
-      refresh,
-    } satisfies StudyTimerState;
-  }, [timer, nowMs, newDay, busy, toggle, refresh]);
+  const value = useMemo(
+    () =>
+      ({
+        active: timer.active,
+        startedAtMs: timer.startedAtMs,
+        todaySeconds: newDay ? 0 : timer.todaySeconds,
+        dayKey: timer.dayKey,
+        redisAvailable: timer.redisAvailable,
+        busy,
+        toggle,
+        refresh,
+      }) satisfies StudyTimerState,
+    [timer, newDay, busy, toggle, refresh],
+  );
 
   return (
     <StudyTimerContext.Provider value={value}>
@@ -331,4 +322,13 @@ export function useStudyTimer() {
   if (!ctx)
     throw new Error('useStudyTimer must be used within StudyTimerProvider');
   return ctx;
+}
+
+/** Running session time that counts toward today. Ticks once a second while studying. */
+export function useRunningSeconds() {
+  const { active, startedAtMs } = useStudyTimer();
+  const nowSeconds = useNowSeconds(active);
+  if (startedAtMs === null || nowSeconds === 0) return 0;
+  const nowMs = nowSeconds * 1000;
+  return secondsBetween(sinceTodayMs(startedAtMs, new Date(nowMs)), nowMs);
 }
